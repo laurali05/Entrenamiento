@@ -33,6 +33,17 @@ const DEFAULT_HABIT_REWARDS = [
 ];
 
 let habitViewDate = new Date();
+let selectedCalDay = new Date().getDay();
+
+const CAL_DAYS_ORDER = [
+  { id: 1, short: "Lun", full: "Lunes" },
+  { id: 2, short: "Mar", full: "Martes" },
+  { id: 3, short: "Mié", full: "Miércoles" },
+  { id: 4, short: "Jue", full: "Jueves" },
+  { id: 5, short: "Vie", full: "Viernes" },
+  { id: 6, short: "Sáb", full: "Sábado" },
+  { id: 0, short: "Dom", full: "Domingo" }
+];
 
 // ==========================================
 // 2. TUS RUTINAS REALES DE HEVY
@@ -163,10 +174,13 @@ function switchTab(tab, btn) {
 
   document.getElementById('view-hoy').classList.toggle('hidden', tab !== 'hoy');
   document.getElementById('view-entreno').classList.toggle('hidden', tab !== 'entreno');
+  document.getElementById('view-horario').classList.toggle('hidden', tab !== 'horario');
   document.getElementById('view-progreso').classList.toggle('hidden', tab !== 'progreso');
   document.getElementById('view-premios').classList.toggle('hidden', tab !== 'premios');
 
-  if (tab === 'progreso') {
+  if (tab === 'horario') {
+    renderWeeklyCalendar();
+  } else if (tab === 'progreso') {
     renderHabitMatrix();
     renderChart();
   } else if (tab === 'premios') {
@@ -174,11 +188,6 @@ function switchTab(tab, btn) {
     renderWeightGoals();
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function goToWorkoutTab() {
-  const entrenoBtn = document.querySelector('.tab-btn[data-tab="entreno"]');
-  switchTab('entreno', entrenoBtn);
 }
 
 function init() {
@@ -202,6 +211,7 @@ function init() {
   renderTodayHabits();
   renderWildcards();
   renderSession();
+  renderWeeklyCalendar();
   renderChatMessages();
   renderHabitMatrix();
   renderHabitRewards();
@@ -324,14 +334,10 @@ async function callGeminiModels(apiKey, systemPrompt, contentsArray) {
   let lastError = null;
 
   for (const model of modelsToTry) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
-
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
-        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
@@ -343,7 +349,6 @@ async function callGeminiModels(apiKey, systemPrompt, contentsArray) {
         })
       });
 
-      clearTimeout(timeoutId);
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data?.error?.message || `Error HTTP ${res.status}`);
@@ -356,14 +361,10 @@ async function callGeminiModels(apiKey, systemPrompt, contentsArray) {
 
       if (replyText) {
         return replyText;
-      } else {
-        throw new Error("El modelo devolvió una respuesta vacía.");
       }
+      throw new Error("El modelo devolvió una respuesta vacía.");
     } catch (err) {
-      clearTimeout(timeoutId);
-      lastError = err.name === 'AbortError'
-        ? new Error(`El modelo ${model} tardó más de 15 segundos en responder.`)
-        : err;
+      lastError = err;
     }
   }
   throw lastError;
@@ -738,7 +739,6 @@ function toggleExpressMode() {
 function getRoutineStore() {
   let r = null;
   try { r = JSON.parse(localStorage.getItem('custom_routine_store') || 'null'); } catch (e) { r = null; }
-  // Si no existe o quedó vacía/corrupta, se reconstruye desde RUTINAS_GYM
   if (!r || !r[3] || !r[5] || !r[0]) {
     r = JSON.parse(JSON.stringify(RUTINAS_GYM));
     localStorage.setItem('custom_routine_store', JSON.stringify(r));
@@ -758,7 +758,6 @@ function getPlanPasos() {
   };
 }
 
-// Devuelve la sesión del día: carrera y pasos se calculan, el gym viene de la rutina guardada
 function getPlanForDay(dia) {
   if (dia === 1 || dia === 4) {
     const wEl = document.getElementById('weekSelector');
@@ -859,6 +858,7 @@ function renderSession() {
     </div>
   `;
 }
+
 // ==========================================
 // 9. GRÁFICA DE PROGRESO Y OBJETIVOS POR KILO
 // ==========================================
@@ -1076,6 +1076,549 @@ function renderChart() {
   }
 }
 
+// ==========================================
+// 10. CALENDARIO SEMANAL CON AUTO-ENCAJE IA
+// ==========================================
+const CAL_START_HOUR = 7;
+const CAL_END_HOUR = 23;
+const CAL_PX_PER_HOUR = 52;
+const SCHEDULE_ALGO_VERSION = 'v4_morning_spaced';
+let aiScheduleDebounceTimer = null;
+
+function getWeekCalendarEvents() {
+  return JSON.parse(localStorage.getItem('laura_week_calendar_events') || '{}');
+}
+
+function saveWeekCalendarEvents(eventsObj) {
+  localStorage.setItem('laura_week_calendar_events', JSON.stringify(eventsObj));
+}
+
+function getAutoWorkoutsStore() {
+  return JSON.parse(localStorage.getItem('laura_auto_workouts') || '{}');
+}
+
+function parseTimeToHours(timeStr) {
+  const [hh, mm] = (timeStr || '09:00').split(':').map(Number);
+  return (isNaN(hh) ? 9 : hh) + ((isNaN(mm) ? 0 : mm) / 60);
+}
+
+function formatHoursToTime(decHours) {
+  const clamped = Math.max(CAL_START_HOUR, Math.min(CAL_END_HOUR, decHours));
+  const totalMins = Math.round(clamped * 60);
+  const hh = Math.floor(totalMins / 60);
+  const mm = totalMins % 60;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+function formatDurationLabel(decHours) {
+  const mins = Math.round(decHours * 60);
+  if (mins >= 60) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+  return `${mins}m`;
+}
+
+function addCalendarEvent() {
+  const daySelect = document.getElementById('calDaySelect');
+  const catSelect = document.getElementById('calCategorySelect');
+  const startInput = document.getElementById('calStartTime');
+  const endInput = document.getElementById('calEndTime');
+  const titleInput = document.getElementById('calEventTitle');
+
+  const dayId = daySelect ? parseInt(daySelect.value, 10) : 1;
+  const category = catSelect ? catSelect.value : 'clase';
+  const start = (startInput && startInput.value) || '09:00';
+  const end = (endInput && endInput.value) || '11:00';
+  const title = titleInput ? titleInput.value.trim() : '';
+
+  if (!title) return;
+  if (parseTimeToHours(end) <= parseTimeToHours(start)) {
+    alert("La hora de fin debe ser posterior a la hora de inicio.");
+    return;
+  }
+
+  const store = getWeekCalendarEvents();
+  if (!store[dayId]) store[dayId] = [];
+
+  store[dayId].push({ start, end, title, category });
+  store[dayId].sort((a, b) => a.start.localeCompare(b.start));
+
+  saveWeekCalendarEvents(store);
+  if (titleInput) titleInput.value = '';
+  recalculateAutoWorkouts(true);
+}
+
+function deleteCalendarEvent(dayId, idx) {
+  const store = getWeekCalendarEvents();
+  if (!store[dayId] || !store[dayId][idx]) return;
+  const ev = store[dayId][idx];
+  if (!confirm(`¿Quitar "${ev.title}" (${ev.start}-${ev.end})?`)) return;
+  store[dayId].splice(idx, 1);
+  saveWeekCalendarEvents(store);
+  recalculateAutoWorkouts(true);
+}
+
+function clearWeekEvents() {
+  if (confirm("¿Borrar todos los bloques ocupados de la semana?")) {
+    localStorage.removeItem('laura_week_calendar_events');
+    localStorage.removeItem('laura_last_schedule_note');
+    recalculateAutoWorkouts(false);
+  }
+}
+
+function findFreeSlotsForDay(events, minDurationHours, customBuffer = 0.25, customStart = 8.0, customEnd = 22.0) {
+  const busy = (events || [])
+    .map(e => ({
+      start: Math.max(customStart, parseTimeToHours(e.start) - customBuffer),
+      end: Math.min(customEnd, parseTimeToHours(e.end) + customBuffer)
+    }))
+    .filter(b => b.end > b.start)
+    .sort((a, b) => a.start - b.start);
+
+  const merged = [];
+  busy.forEach(b => {
+    if (!merged.length || b.start > merged[merged.length - 1].end) {
+      merged.push({ ...b });
+    } else {
+      merged[merged.length - 1].end = Math.max(merged[merged.length - 1].end, b.end);
+    }
+  });
+
+  const free = [];
+  let cursor = customStart;
+  merged.forEach(b => {
+    if (b.start - cursor >= minDurationHours - 0.001) {
+      free.push({ start: cursor, end: b.start });
+    }
+    cursor = Math.max(cursor, b.end);
+  });
+  if (customEnd - cursor >= minDurationHours - 0.001) {
+    free.push({ start: cursor, end: customEnd });
+  }
+  return free;
+}
+
+function scoreFreeSlotForActivity(slot, durationHours, dayEvents, activityType) {
+  const step = 0.25;
+  let bestStart = slot.start;
+  let bestScore = -9999;
+
+  const maxStart = Math.max(slot.start, slot.end - durationHours);
+  for (let t = slot.start; t <= maxStart + 0.001; t += step) {
+    const startCandidate = Math.min(t, maxStart);
+    let score = 100;
+    const mid = startCandidate + durationHours / 2;
+
+    // Penalizar horas habituales de comida (13:30-15:00) y cena (20:45-22:00)
+    if (mid >= 13.5 && mid <= 15.0) score -= 50;
+    if (mid >= 20.75 && mid <= 22.0) score -= 35;
+
+    if (activityType === 'gym') {
+      if ((startCandidate >= 9.0 && startCandidate <= 12.0) || (startCandidate >= 17.0 && startCandidate <= 19.0)) {
+        score += 20;
+      }
+      if (slot.end - slot.start >= durationHours + 0.5) score += 10;
+    } else if (activityType === 'run') {
+      if ((startCandidate >= 8.5 && startCandidate <= 11.5) || (startCandidate >= 17.5 && startCandidate <= 19.5)) {
+        score += 22;
+      }
+    } else if (activityType === 'walk') {
+      // Prioridad clara a los huecos libres de la mañana (08:30 - 12:30)
+      if (startCandidate >= 8.5 && startCandidate <= 12.5) score += 35;
+      // Segunda opción buena: media tarde (16:00 - 19:30)
+      else if (startCandidate >= 16.0 && startCandidate <= 19.5) score += 22;
+      // Tercera opción: mediodía temprano (12:30 - 13:15) o tarde-noche (19:30 - 20:30)
+      else if (startCandidate < 13.5) score += 15;
+
+      // Bonus extra por la mañana si tienes estudio o clase por la tarde
+      const hasAfternoonStudyOrClass = dayEvents.some(ev => {
+        const evStart = parseTimeToHours(ev.start);
+        const evDur = parseTimeToHours(ev.end) - evStart;
+        return (ev.category === 'estudio' || ev.category === 'clase') && evDur >= 1.5 && evStart >= 14.0;
+      });
+      if (hasAfternoonStudyOrClass && startCandidate < 13.0) {
+        score += 20;
+      }
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestStart = startCandidate;
+    }
+  }
+
+  return { start: bestStart, score: bestScore };
+}
+
+function getDayBusyHours(events) {
+  return (events || []).reduce((acc, ev) => {
+    return acc + Math.max(0, parseTimeToHours(ev.end) - parseTimeToHours(ev.start));
+  }, 0);
+}
+
+/**
+ * Reparte exactamente 120 minutos (2 horas) de paseo en los huecos libres reales del día:
+ * - Prioriza los huecos de la mañana si están libres.
+ * - Deja al menos 2 horas de separación entre paseos (si el día lo permite) para que tengas margen real entre bloques.
+ * - Si el día está muy lleno o fragmentado, ajusta duración y número de bloques (hasta 10 de 12 min) para sumar las 2h.
+ */
+function scheduleSplitWalkBlocksForDay(dayEvents) {
+  const TARGET_MINS = 120; // 2 horas exactas en total para los 10.000 pasos
+  const idealBlockHours = 40 / 60;
+  const gapOptions = [2.25, 1.75, 1.25]; // Intentamos 2h15m de margen entre bloques, luego 1h45m, luego 1h15m
+
+  for (const minGap of gapOptions) {
+    const tempEvents = [...dayEvents];
+    const placedBlocks = [];
+
+    for (let i = 0; i < 3; i++) {
+      const freeSlots = findFreeSlotsForDay(tempEvents, idealBlockHours, 0.25, 8.0, 21.5);
+      if (!freeSlots.length) break;
+
+      let bestChoice = null;
+      freeSlots.forEach(slot => {
+        const scored = scoreFreeSlotForActivity(slot, idealBlockHours, dayEvents, 'walk');
+        if (!bestChoice || scored.score > bestChoice.score) {
+          bestChoice = scored;
+        }
+      });
+
+      const startH = bestChoice.start;
+      const endH = startH + idealBlockHours;
+      placedBlocks.push({
+        start: formatHoursToTime(startH),
+        end: formatHoursToTime(endH),
+        title: '🚶‍♀️ Paseo (40m)',
+        category: 'paseo'
+      });
+
+      // Zona virtual de separación alrededor de este paseo para dejar margen real entre bloques
+      tempEvents.push({
+        start: formatHoursToTime(Math.max(7.0, startH - minGap)),
+        end: formatHoursToTime(Math.min(23.0, endH + minGap))
+      });
+    }
+
+    if (placedBlocks.length === 3) {
+      return placedBlocks.sort((a, b) => a.start.localeCompare(b.start));
+    }
+  }
+
+  // Modo adaptativo: si el día está muy ocupado o troceado, repartimos los 120m entre todos los huecos libres reales
+  let rawFree = findFreeSlotsForDay(dayEvents, 10 / 60, 10 / 60, 8.0, 22.0);
+  let totalAvailMins = rawFree.reduce((sum, s) => sum + Math.floor((s.end - s.start) * 60), 0);
+
+  if (totalAvailMins < TARGET_MINS) {
+    rawFree = findFreeSlotsForDay(dayEvents, 10 / 60, 0, CAL_START_HOUR, CAL_END_HOUR);
+    totalAvailMins = rawFree.reduce((sum, s) => sum + Math.floor((s.end - s.start) * 60), 0);
+  }
+
+  if (!rawFree.length || totalAvailMins <= 0) return [];
+
+  const avgSlotMins = totalAvailMins / rawFree.length;
+  let desiredCount = 3;
+  if (avgSlotMins < 40) {
+    desiredCount = Math.min(10, Math.max(rawFree.length, Math.ceil(TARGET_MINS / Math.max(12, avgSlotMins))));
+  }
+
+  const effectiveTarget = Math.min(TARGET_MINS, totalAvailMins);
+  const slotCapacities = rawFree.map(s => ({
+    start: s.start,
+    end: s.end,
+    capMins: Math.floor((s.end - s.start) * 60),
+    assignedMins: 0
+  }));
+
+  let remaining = effectiveTarget;
+  while (remaining > 0) {
+    let progressed = false;
+    for (const sc of slotCapacities) {
+      if (remaining <= 0) break;
+      const room = sc.capMins - sc.assignedMins;
+      if (room > 0) {
+        const chunk = Math.min(remaining, room, Math.max(1, Math.ceil(effectiveTarget / desiredCount)));
+        sc.assignedMins += chunk;
+        remaining -= chunk;
+        progressed = true;
+      }
+    }
+    if (!progressed) break;
+  }
+
+  const adaptiveBlocks = [];
+  slotCapacities.forEach(sc => {
+    if (sc.assignedMins < 10) return;
+
+    const pieces = Math.max(1, Math.min(
+      Math.floor(sc.assignedMins / 10),
+      Math.round((sc.assignedMins / effectiveTarget) * desiredCount)
+    ));
+
+    const basePieceMins = Math.floor(sc.assignedMins / pieces);
+    let extraMins = sc.assignedMins % pieces;
+    const totalWindowMins = sc.capMins;
+    const gapBetweenPieces = pieces > 1
+      ? Math.max(0, Math.floor((totalWindowMins - sc.assignedMins) / (pieces - 1)))
+      : 0;
+
+    let cursorMins = Math.round(sc.start * 60);
+    for (let p = 0; p < pieces; p++) {
+      const durMins = basePieceMins + (extraMins > 0 ? 1 : 0);
+      if (extraMins > 0) extraMins--;
+      if (durMins < 8) continue;
+
+      const startH = cursorMins / 60;
+      const endH = (cursorMins + durMins) / 60;
+      adaptiveBlocks.push({
+        start: formatHoursToTime(startH),
+        end: formatHoursToTime(endH),
+        title: `🚶‍♀️ Paseo (${durMins}m)`,
+        category: 'paseo'
+      });
+
+      cursorMins += durMins + gapBetweenPieces;
+    }
+  });
+
+  return adaptiveBlocks.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+function recalculateAutoWorkouts(triggerAI = false) {
+  const store = getWeekCalendarEvents();
+  const cycleSel = document.getElementById('cycleSelector');
+  const fase = cycleSel ? cycleSel.value : (localStorage.getItem('cycle_phase') || 'folicular');
+  const isLowEnergyPhase = fase === 'menstruacion' || fase === 'lutea';
+
+  const sessionsToPlace = [
+    { id: 'gym1', type: 'gym', label: '💪 Pierna', preferredDays: [3, 2, 4, 6, 1, 5, 0], duration: isLowEnergyPhase ? 0.75 : 1.25 },
+    { id: 'gym2', type: 'gym', label: '💪 Tren Sup.', preferredDays: [5, 6, 4, 2, 3, 1, 0], duration: isLowEnergyPhase ? 0.75 : 1.25 },
+    { id: 'gym3', type: 'gym', label: '💪 Glúteo', preferredDays: [0, 6, 5, 2, 4, 3, 1], duration: isLowEnergyPhase ? 0.75 : 1.25 },
+    { id: 'run1', type: 'run', label: '🏃 Carrera 1', preferredDays: [1, 2, 4, 6, 3, 5, 0], duration: 0.75 },
+    { id: 'run2', type: 'run', label: '🏃 Carrera 2', preferredDays: [4, 2, 6, 0, 1, 3, 5], duration: 0.75 }
+  ];
+
+  const assignedByDay = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+  const usedWorkoutDays = new Set();
+
+  // 1. Encajar fuerza y carrera
+  sessionsToPlace.forEach(sess => {
+    let placed = false;
+
+    for (const d of sess.preferredDays) {
+      if (usedWorkoutDays.has(d)) continue;
+      const dayEvents = store[d] || [];
+      const busyHours = getDayBusyHours(dayEvents);
+
+      if (busyHours >= 7.5 && d === sess.preferredDays[0]) continue;
+
+      let finalDur = sess.duration;
+      let expressTag = isLowEnergyPhase && sess.type === 'gym' ? ' (Express)' : '';
+      let freeSlots = findFreeSlotsForDay(dayEvents, finalDur);
+
+      if ((!freeSlots.length || busyHours >= 5.5) && sess.type === 'gym') {
+        const shortSlots = findFreeSlotsForDay(dayEvents, 0.75);
+        if (shortSlots.length) {
+          freeSlots = shortSlots;
+          finalDur = 0.75;
+          expressTag = ' (Express)';
+        }
+      }
+
+      if (freeSlots.length) {
+        let bestChoice = null;
+        freeSlots.forEach(slot => {
+          const candidate = scoreFreeSlotForActivity(slot, finalDur, dayEvents, sess.type);
+          if (!bestChoice || candidate.score > bestChoice.score) {
+            bestChoice = candidate;
+          }
+        });
+
+        assignedByDay[d].push({
+          start: formatHoursToTime(bestChoice.start),
+          end: formatHoursToTime(bestChoice.start + finalDur),
+          title: `${sess.label}${expressTag}`,
+          category: 'entreno'
+        });
+        usedWorkoutDays.add(d);
+        placed = true;
+        break;
+      }
+    }
+
+    if (!placed) {
+      const fallbackDay = sess.preferredDays[0];
+      assignedByDay[fallbackDay].push({
+        start: '19:30',
+        end: '20:15',
+        title: `${sess.label} (Express)`,
+        category: 'entreno'
+      });
+      usedWorkoutDays.add(fallbackDay);
+    }
+  });
+
+  // 2. Días de paseo: 3 bloques de 40m bien espaciados (priorizando mañana), o bloques adaptados que sumen 2h
+  CAL_DAYS_ORDER.forEach(d => {
+    if (usedWorkoutDays.has(d.id)) return;
+    const dayEvents = store[d.id] || [];
+    assignedByDay[d.id] = scheduleSplitWalkBlocksForDay(dayEvents);
+  });
+
+  localStorage.setItem('laura_auto_workouts', JSON.stringify(assignedByDay));
+  localStorage.setItem('laura_schedule_algo_version', SCHEDULE_ALGO_VERSION);
+  renderWeeklyCalendar();
+
+  if (triggerAI) {
+    clearTimeout(aiScheduleDebounceTimer);
+    aiScheduleDebounceTimer = setTimeout(() => {
+      refineScheduleWithMochiBackground();
+    }, 1200);
+  }
+}
+
+async function refineScheduleWithMochiBackground() {
+  const apiKey = (localStorage.getItem('gemini_api_key') || '').trim();
+  const resultEl = document.getElementById('bestSlotResult');
+  if (!apiKey || !resultEl) return;
+
+  const store = getWeekCalendarEvents();
+  const autoWorkouts = getAutoWorkoutsStore();
+  const cycleSel = document.getElementById('cycleSelector');
+  const fase = cycleSel ? cycleSel.selectedOptions[0].text : 'Folicular';
+
+  const totalBloques = Object.values(store).reduce((acc, arr) => acc + arr.length, 0);
+  if (totalBloques === 0) return;
+
+  const categoryLabels = {
+    clase: 'Clase/Lab',
+    estudio: 'Estudio',
+    casa: 'Casa/Comida',
+    paseo: 'Paseo/Pasos',
+    plan: 'Plan/Viaje'
+  };
+
+  const resumen = CAL_DAYS_ORDER.map(d => {
+    const ocupados = (store[d.id] || []).map(e => `${e.start}-${e.end} [${categoryLabels[e.category] || 'Ocupado'}] ${e.title}`);
+    const entrenos = (autoWorkouts[d.id] || []).map(e => `${e.start}-${e.end} ${e.title}`);
+    return `- ${d.full}: Ocupado: ${ocupados.length ? ocupados.join(', ') : 'nada'} | Planificado: ${entrenos.length ? entrenos.join(', ') : 'descanso'}`;
+  }).join('\n');
+
+  const prompt = `Revisa cómo han quedado encajados mis entrenos (fuerza y 5K) y los bloques de paseo espaciados que suman 2 horas (10.000 pasos) en los días de descanso, según mis obligaciones (incluyendo comidas, cocina y tareas de casa porque vivo sola) y mi fase del ciclo (${fase}):
+
+${resumen}
+
+Dame 2 consejos brevísimos (máximo 3 líneas en total) sobre cómo aprovechar esos bloques de caminata para sumar los 10.000 pasos y si algún día conviene Modo Express (30m). Tono cercano y directo.`;
+
+  try {
+    const reply = await callGeminiModels(
+      apiKey,
+      "Eres Mochi, coach práctica que ayuda a encajar fuerza, 5K y paseos diarios alrededor de la vida universitaria.",
+      [{ role: "user", parts: [{ text: prompt }] }]
+    );
+    localStorage.setItem('laura_last_schedule_note', reply);
+    renderWeeklyCalendar();
+  } catch (e) {
+    // Si falla la red, se mantiene el encaje local
+  }
+}
+
+function renderWeeklyCalendar() {
+  const gridEl = document.getElementById('weekScheduleGrid');
+  const resultEl = document.getElementById('bestSlotResult');
+  if (!gridEl) return;
+
+  const store = getWeekCalendarEvents();
+  const autoWorkouts = getAutoWorkoutsStore();
+  const savedAlgoVer = localStorage.getItem('laura_schedule_algo_version');
+
+  // Si cambia la versión del algoritmo o aún no hay datos calculados, recalculamos al instante
+  if (!Object.keys(autoWorkouts).length || savedAlgoVer !== SCHEDULE_ALGO_VERSION) {
+    recalculateAutoWorkouts(false);
+    return;
+  }
+
+  const todayDay = new Date().getDay();
+  const totalHours = CAL_END_HOUR - CAL_START_HOUR;
+  const totalHeight = totalHours * CAL_PX_PER_HOUR;
+
+  const headerHtml = `
+    <div class="week-grid-header">
+      <div class="week-grid-corner"></div>
+      ${CAL_DAYS_ORDER.map(d => `
+        <div class="week-day-col-header ${d.id === todayDay ? 'is-today' : ''}">${d.short}</div>
+      `).join('')}
+    </div>
+  `;
+
+  let hoursAxisHtml = `<div class="week-hours-axis" style="height:${totalHeight}px;">`;
+  for (let h = CAL_START_HOUR; h <= CAL_END_HOUR; h++) {
+    const topPx = (h - CAL_START_HOUR) * CAL_PX_PER_HOUR;
+    const label = `${String(h).padStart(2, '0')}:00`;
+    hoursAxisHtml += `<div class="week-hour-label" style="position:absolute; top:${topPx}px; left:0; right:0;">${label}</div>`;
+  }
+  hoursAxisHtml += `</div>`;
+
+  const dayColumnsHtml = CAL_DAYS_ORDER.map(d => {
+    const userEvents = (store[d.id] || []).map((ev, idx) => ({ ...ev, idx, isAuto: false }));
+    const autoEvents = (autoWorkouts[d.id] || []).map(ev => ({ ...ev, isAuto: true }));
+    const allEvents = [...userEvents, ...autoEvents];
+
+    const blocksHtml = allEvents.map(ev => {
+      const startH = Math.max(CAL_START_HOUR, parseTimeToHours(ev.start));
+      const endH = Math.min(CAL_END_HOUR, parseTimeToHours(ev.end));
+      const durationH = Math.max(0.2, endH - startH);
+      const topPx = (startH - CAL_START_HOUR) * CAL_PX_PER_HOUR;
+      const heightPx = Math.max(24, durationH * CAL_PX_PER_HOUR - 2);
+      const catClass = `cat-${ev.category || 'clase'}`;
+      const clickAttr = ev.isAuto ? '' : `onclick="deleteCalendarEvent(${d.id}, ${ev.idx})"`;
+      const titleAttr = ev.isAuto
+        ? `${ev.start}-${ev.end} · ${ev.title} (Asignado automáticamente)`
+        : `${ev.start}-${ev.end} · ${ev.title} (Toca para borrar)`;
+
+      return `
+        <div 
+          class="cal-block ${catClass}" 
+          style="top:${topPx}px; height:${heightPx}px;" 
+          title="${titleAttr}"
+          ${clickAttr}>
+          <span class="cal-block-time">${ev.start}–${ev.end}</span>
+          <span class="cal-block-title">${ev.title}</span>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="week-day-column" style="height:${totalHeight}px; --hour-px:${CAL_PX_PER_HOUR}px;">
+        ${blocksHtml}
+      </div>
+    `;
+  }).join('');
+
+  gridEl.innerHTML = `${headerHtml}<div class="week-grid-body">${hoursAxisHtml}${dayColumnsHtml}</div>`;
+
+  if (resultEl) {
+    const resumenDias = CAL_DAYS_ORDER
+      .filter(d => (autoWorkouts[d.id] || []).length > 0)
+      .map(d => {
+        const s = autoWorkouts[d.id].map(x => `${x.title} (${x.start})`).join(', ');
+        return `<strong>${d.short}:</strong> ${s}`;
+      })
+      .join(' · ');
+
+    const aiNote = localStorage.getItem('laura_last_schedule_note');
+    resultEl.innerHTML = `
+      <div class="best-slot-title">⚡ Encaje automático actualizado</div>
+      <div>${resumenDias}</div>
+      ${aiNote ? `<div style="margin-top:0.45rem; padding-top:0.45rem; border-top:1px dashed #B8D4BE;">${formatMarkdownBasic(aiNote)}</div>` : ''}
+    `;
+  }
+}
+
+// ==========================================
+// 11. COPIAS DE SEGURIDAD Y ACTUALIZACIÓN
+// ==========================================
 function exportData() {
   const backup = {
     plan_week: localStorage.getItem('plan_week'),
@@ -1084,6 +1627,7 @@ function exportData() {
     habits_log: JSON.parse(localStorage.getItem('habits_log') || '{}'),
     weight_log: JSON.parse(localStorage.getItem('weight_log') || '[]'),
     weight_goals_list: JSON.parse(localStorage.getItem('weight_goals_list') || 'null'),
+    laura_week_calendar_events: JSON.parse(localStorage.getItem('laura_week_calendar_events') || '{}'),
     mochi_chat_history: JSON.parse(localStorage.getItem('mochi_chat_history') || '[]')
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -1107,6 +1651,7 @@ function importData(event) {
       if (data.habits_log) localStorage.setItem('habits_log', JSON.stringify(data.habits_log));
       if (data.weight_log) localStorage.setItem('weight_log', JSON.stringify(data.weight_log));
       if (data.weight_goals_list) localStorage.setItem('weight_goals_list', JSON.stringify(data.weight_goals_list));
+      if (data.laura_week_calendar_events) localStorage.setItem('laura_week_calendar_events', JSON.stringify(data.laura_week_calendar_events));
       if (data.mochi_chat_history) localStorage.setItem('mochi_chat_history', JSON.stringify(data.mochi_chat_history));
       init();
       alert("Copia de seguridad restaurada correctamente.");
@@ -1125,26 +1670,20 @@ async function forceAppUpdate() {
   }
 
   try {
-    // 1. Borrar todas las cachés del Service Worker
     if ('caches' in window) {
       const keys = await caches.keys();
       await Promise.all(keys.map(k => caches.delete(k)));
     }
-
-    // 2. Desregistrar Service Workers antiguos para que se reinstalen limpios
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
       await Promise.all(regs.map(r => r.unregister()));
     }
-
-    // 3. Forzar descarga fresca de los archivos clave antes de recargar
     await Promise.all([
       fetch('./index.html', { cache: 'reload' }),
       fetch('./app.js', { cache: 'reload' }),
       fetch('./style.css', { cache: 'reload' })
     ]).catch(() => {});
   } finally {
-    // Recargar sin parámetros raros que rompan el start_url de la PWA
     window.location.reload(true);
   }
 }
