@@ -735,16 +735,31 @@ function toggleExpressMode() {
   renderSession();
 }
 
+function getRoutineStore() {
+  let r = JSON.parse(localStorage.getItem('custom_routine_store') || 'null');
+  if (!r) {
+    // Si tu archivo original tenía otra constante de rutinas, úsala como respaldo
+    const fallback = (typeof DEFAULT_ROUTINE_TEMPLATE !== 'undefined')
+      ? DEFAULT_ROUTINE_TEMPLATE
+      : (typeof RUTINAS !== 'undefined' ? RUTINAS : {});
+    r = JSON.parse(JSON.stringify(fallback));
+    localStorage.setItem('custom_routine_store', JSON.stringify(r));
+  }
+  return r;
+}
+
 function toggleExerciseExpress(dia, idx) {
   const routines = getRoutineStore();
-  if (!routines[dia] || !routines[dia].bloques[idx]) return;
+  if (!routines[dia] || !routines[dia].bloques || !routines[dia].bloques[idx]) return;
   routines[dia].bloques[idx].express = !routines[dia].bloques[idx].express;
   localStorage.setItem('custom_routine_store', JSON.stringify(routines));
   renderSession();
 }
 
 function renderSession() {
-  const dia = parseInt(document.getElementById('daySelector').value);
+  const selector = document.getElementById('daySelector');
+  if (!selector) return;
+  const dia = parseInt(selector.value);
   const routines = getRoutineStore();
   const plan = routines[dia];
   const container = document.getElementById('sessionContainer');
@@ -752,20 +767,30 @@ function renderSession() {
   const btnExpress = document.getElementById('btnExpress');
   const quickTitle = document.getElementById('quickWorkoutTitle');
 
-  if (plan.esGym && plan.bloques.length > 0) {
-    btnExpress.classList.remove('hidden');
-  } else {
-    btnExpress.classList.add('hidden');
-    isExpressMode = false;
-    btnExpress.classList.remove('active');
+  if (!plan || !plan.bloques) {
+    if (badge) badge.textContent = 'Sin rutina cargada';
+    if (quickTitle) quickTitle.textContent = 'Sin rutina cargada';
+    if (container) container.innerHTML = '<div class="guide-card"><div class="guide-row"><div class="guide-note">No se encontraron ejercicios para este día.</div></div></div>';
+    return;
+  }
+
+  if (btnExpress) {
+    if (plan.esGym && plan.bloques.length > 0) {
+      btnExpress.classList.remove('hidden');
+    } else {
+      btnExpress.classList.add('hidden');
+      isExpressMode = false;
+      btnExpress.classList.remove('active');
+    }
   }
 
   const finalTitle = isExpressMode ? `${plan.titulo} (Express 30m)` : plan.titulo;
-  badge.textContent = finalTitle;
-  badge.className = plan.esGym ? 'session-badge' : 'session-badge run-badge';
+  if (badge) {
+    badge.textContent = finalTitle;
+    badge.className = plan.esGym ? 'session-badge' : 'session-badge run-badge';
+  }
   if (quickTitle) quickTitle.textContent = finalTitle;
 
-  // Guardamos el índice real para que al borrar o marcar ⚡ no falle en Modo Express
   const bloquesConIndice = plan.bloques.map((b, realIdx) => ({ ...b, realIdx }));
   const bloquesMostrar = (plan.esGym && isExpressMode)
     ? bloquesConIndice.filter(b => b.express)
@@ -801,11 +826,10 @@ function renderSession() {
   container.innerHTML = `
     ${expressBanner}
     <div class="guide-card">
-      ${rowsHtml || '<div class="guide-row"><div class="guide-note">No hay ejercicios marcados con ⚡ para este día. Desactiva Modo Express y toca ⚡ en los ejercicios clave.</div></div>'}
+      ${rowsHtml || '<div class="guide-row"><div class="guide-note">No hay ejercicios marcados con ⚡ para este día.</div></div>'}
     </div>
   `;
 }
-
 // ==========================================
 // 9. GRÁFICA DE PROGRESO Y OBJETIVOS POR KILO
 // ==========================================
