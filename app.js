@@ -1052,18 +1052,34 @@ function importData(event) {
 }
 
 async function forceAppUpdate() {
+  const btn = document.querySelector('.btn-refresh-app');
+  if (btn) {
+    btn.style.pointerEvents = 'none';
+    btn.style.transform = 'rotate(360deg)';
+  }
+
   try {
+    // 1. Borrar todas las cachés del Service Worker
     if ('caches' in window) {
       const keys = await caches.keys();
       await Promise.all(keys.map(k => caches.delete(k)));
     }
+
+    // 2. Desregistrar Service Workers antiguos para que se reinstalen limpios
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(r => r.update()));
+      await Promise.all(regs.map(r => r.unregister()));
     }
+
+    // 3. Forzar descarga fresca de los archivos clave antes de recargar
+    await Promise.all([
+      fetch('./index.html', { cache: 'reload' }),
+      fetch('./app.js', { cache: 'reload' }),
+      fetch('./style.css', { cache: 'reload' })
+    ]).catch(() => {});
   } finally {
-    // Recarga limpia desde el servidor sin tocar tus datos de localStorage
-    window.location.href = window.location.pathname + '?update=' + Date.now();
+    // Recargar sin parámetros raros que rompan el start_url de la PWA
+    window.location.reload(true);
   }
 }
 
