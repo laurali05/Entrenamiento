@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi Espacio · Fuerza & 5K</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Mi Plan">
+</head>
+<body>
+
+  <header class="top-bar">
+    <div>
+      <span class="eyebrow">RUTINA · 5K · HÁBITOS</span>
+      <h1 class="app-title">Mi Plan Diario</h1>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" onclick="switchTab('entreno', this)">Hoy</button>
+      <button class="tab-btn" onclick="switchTab('progreso', this)">Hábitos & Peso</button>
+    </nav>
+  </header>
+
+  <!-- VISTA 1: ENTRENAMIENTO DIARIO -->
+  <main id="view-entreno">
+    
+    <!-- Selectores principales -->
+    <section class="controls-grid">
+      <div class="select-wrapper">
+        <label for="weekSelector">Semana del Plan</label>
+        <select id="weekSelector" onchange="saveWeekAndRender()">
+          <option value="1">Semana 1 · Base 5K</option>
+          <option value="2">Semana 2 · Base 5K</option>
+          <option value="3">Semana 3 · Base 5K</option>
+          <option value="4">Semana 4 · Descarga</option>
+          <option value="5">Semana 5 · Continuidad</option>
+          <option value="6">Semana 6 · Continuidad</option>
+          <option value="7">Semana 7 · Continuidad</option>
+          <option value="8">Semana 8 · Continuidad</option>
+          <option value="9">Semana 9 · Afinar 5K</option>
+          <option value="10">Semana 10 · Afinar 5K</option>
+          <option value="11">Semana 11 · Afinar 5K</option>
+          <option value="12">Semana 12 · Carrera 5K</option>
+        </select>
+      </div>
+
+      <div class="select-wrapper">
+        <label for="daySelector">Día de la semana</label>
+        <select id="daySelector" onchange="renderSession()">
+          <option value="1">Lunes · Carrera 1</option>
+          <option value="2">Martes · Pasos</option>
+          <option value="3">Miércoles · Pierna</option>
+          <option value="4">Jueves · Carrera 2</option>
+          <option value="5">Viernes · Tren Superior</option>
+          <option value="6">Sábado · Pasos</option>
+          <option value="0">Domingo · Glúteo</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Panel de Ciclo Menstrual + Comodines -->
+    <section class="wellness-grid">
+      <div class="mini-card">
+        <div class="mini-header">
+          <span class="mini-title">🌸 Fase del ciclo</span>
+          <select id="cycleSelector" class="inline-select" onchange="saveCycleAndRender()">
+            <option value="folicular">Folicular (Energía alta)</option>
+            <option value="ovulacion">Ovulación (Fuerza top)</option>
+            <option value="lutea">Lútea (Más fatiga)</option>
+            <option value="menstruacion">Menstruación</option>
+          </select>
+        </div>
+        <p id="cycleAdvice" class="mini-note"></p>
+      </div>
+
+      <div class="mini-card">
+        <div class="mini-header">
+          <span class="mini-title">🎟️ Comodines del mes</span>
+          <span id="wildcardCount" class="badge-pill">4 / 4</span>
+        </div>
+        <p id="wildcardStatus" class="mini-note">Máx. 2 por semana (exámenes o regla).</p>
+        <div class="wildcard-actions">
+          <button id="btnUseWildcard" class="btn-soft" onclick="useWildcard()">Usar comodín hoy</button>
+          <button class="btn-ghost" onclick="resetWildcards()" title="Reiniciar mes">↺</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Checklist rápido de hábitos de hoy -->
+    <section class="habits-today-card">
+      <div class="habits-today-header">
+        <span class="mini-title">✨ Hábitos de hoy</span>
+        <span id="todayHabitsCount" class="habit-counter">0 / 6</span>
+      </div>
+      <div class="habits-pills-grid" id="todayHabitsContainer"></div>
+    </section>
+
+    <!-- Cabecera de sesión + Modo Express -->
+    <div class="session-toolbar">
+      <span id="sessionBadge" class="session-badge"></span>
+      <button id="btnExpress" class="btn-express hidden" onclick="toggleExpressMode()">⚡ Modo Express (30m)</button>
+    </div>
+
+    <!-- Guía visual de la sesión -->
+    <div id="sessionContainer"></div>
+
+  </main>
+
+  <!-- VISTA 2: HÁBITOS, GRÁFICA Y RECOMPENSAS -->
+  <main id="view-progreso" class="hidden">
+    
+    <!-- 1. Tarjeta Tracker de Hábitos por puntos -->
+    <section class="chart-card" style="margin-bottom: 1rem;">
+      <div class="habit-board-header">
+        <div>
+          <h2 class="chart-title">Mapa de hábitos</h2>
+          <p class="chart-subtitle" id="habitMonthLabel">Constancia mensual · Toca un punto para marcar</p>
+        </div>
+        <div class="month-nav">
+          <button class="btn-ghost" onclick="changeHabitMonth(-1)">‹</button>
+          <button class="btn-ghost" onclick="changeHabitMonth(1)">›</button>
+        </div>
+      </div>
+
+      <div class="habit-matrix-scroll">
+        <div id="habitMatrix" class="habit-matrix"></div>
+      </div>
+    </section>
+
+    <!-- 2. Tarjeta Recompensas por Constancia (Hábitos) -->
+    <section class="chart-card" style="margin-bottom: 1rem;">
+      <div class="habit-board-header">
+        <div>
+          <h2 class="chart-title">Premios por constancia</h2>
+          <p class="chart-subtitle">Acumula puntos y días top (≥4 hábitos/día) este mes</p>
+        </div>
+        <div class="habit-stats-badges" id="habitStatsBadges"></div>
+      </div>
+
+      <div id="habitRewardsList" class="rewards-grid"></div>
+    </section>
+
+    <!-- 3. Tarjeta Gráfica de Peso y % Grasa Corporal -->
+    <section class="chart-card" style="margin-bottom: 1rem;">
+      <div class="chart-header">
+        <div>
+          <h2 class="chart-title">Evolución de peso y grasa</h2>
+          <p class="chart-subtitle">Meta peso: 57,0 kg · Recomposición corporal</p>
+        </div>
+      </div>
+      
+      <div class="weight-form">
+        <input type="number" id="weightInput" placeholder="Peso (kg)" step="0.1">
+        <input type="number" id="fatInput" placeholder="% Grasa (opc.)" step="0.1">
+        <button class="btn-primary" onclick="addWeight()">Añadir</button>
+      </div>
+
+      <div class="chart-legend">
+        <span class="legend-item">
+          <span class="legend-dot" style="background:#D96B52;"></span> Peso (kg)
+        </span>
+        <span class="legend-item">
+          <span class="legend-dot" style="background:#8B5E83;"></span> Grasa corporal (%)
+        </span>
+        <span class="legend-item">
+          <span class="legend-line"></span> Meta 57 kg
+        </span>
+      </div>
+
+      <div class="canvas-wrapper">
+        <canvas id="weightChart" width="600" height="240"></canvas>
+      </div>
+
+      <div class="weight-list" id="weightList"></div>
+    </section>
+
+    <!-- 4. Tarjeta Objetivos por Kilo Perdido -->
+    <section class="chart-card">
+      <div class="habit-board-header">
+        <div>
+          <h2 class="chart-title">Objetivos por cada kg</h2>
+          <p class="chart-subtitle">Se desbloquean solos al registrar el peso o tocando el círculo</p>
+        </div>
+        <span id="weightGoalsCounter" class="badge-pill">1 / 13</span>
+      </div>
+
+      <div id="weightRewardsList" class="weight-goals-list"></div>
+
+      <!-- Copia de seguridad JSON -->
+      <div class="backup-bar">
+        <button class="btn-soft" onclick="exportData()">⬇ Guardar copia (JSON)</button>
+        <label class="btn-soft file-label">
+          ⬆ Cargar copia
+          <input type="file" id="importFile" accept=".json" onchange="importData(event)" hidden>
+        </label>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- WIDGET FLOTANTE DESPLEGABLE (AGENTE MONO)  -->
+  <!-- ========================================== -->
+  <div class="chat-widget-container">
+    
+    <!-- Ventana desplegable del chat -->
+    <div id="chatDrawer" class="chat-drawer hidden">
+      <div class="chat-drawer-header">
+        <div class="chat-agent-info">
+          <div class="mini-bot-avatar">
+            <svg viewBox="0 0 64 64" width="28" height="28" fill="none">
+              <circle cx="32" cy="8" r="4" fill="#D96B52"/>
+              <path d="M32 12V18" stroke="#23201E" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="10" cy="36" r="6" fill="#FBECE8" stroke="#23201E" stroke-width="3"/>
+              <circle cx="54" cy="36" r="6" fill="#FBECE8" stroke="#23201E" stroke-width="3"/>
+              <rect x="13" y="18" width="38" height="34" rx="16" fill="#FFFFFF" stroke="#23201E" stroke-width="3"/>
+              <circle cx="25" cy="33" r="3.2" fill="#23201E"/>
+              <circle cx="39" cy="33" r="3.2" fill="#23201E"/>
+              <circle cx="26" cy="31.8" r="1.1" fill="#FFFFFF"/>
+              <circle cx="40" cy="31.8" r="1.1" fill="#FFFFFF"/>
+              <ellipse cx="20" cy="39" rx="3.2" ry="2" fill="#F4A29E"/>
+              <ellipse cx="44" cy="39" rx="3.2" ry="2" fill="#F4A29E"/>
+              <path d="M27 41C29 44 35 44 37 41" stroke="#23201E" stroke-width="2.6" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="chat-agent-name">Tu Coach · Mochi</div>
+            <div class="chat-agent-sub">En línea · Conoce tu rutina</div>
+          </div>
+        </div>
+        <div class="chat-header-btns">
+          <button class="icon-btn" onclick="toggleApiKeyBox()" title="Configurar API Key">🔑</button>
+          <button class="icon-btn" onclick="clearChatMessages()" title="Nueva charla">🗑️</button>
+          <button class="icon-btn" onclick="toggleChatDrawer()" title="Cerrar">✕</button>
+        </div>
+      </div>
+
+      <!-- Caja para pegar API Key -->
+      <div id="apiKeyBox" class="api-key-box hidden">
+        <p class="api-help">
+          Pega tu clave gratuita de <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>:
+        </p>
+        <div class="api-key-row">
+          <input type="password" id="geminiKeyInput" placeholder="AIzaSy...">
+          <button class="btn-primary btn-sm" onclick="saveGeminiKey()">Guardar</button>
+        </div>
+      </div>
+
+      <!-- Mensajes del chat -->
+      <div id="chatMessages" class="chat-messages"></div>
+
+      <!-- Caja de escritura -->
+      <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
+        <textarea 
+          id="chatInput" 
+          rows="1" 
+          placeholder="Cuéntame tu día o por qué no pudiste..." 
+          onkeydown="handleChatKeydown(event)"></textarea>
+        <button type="submit" id="btnSendChat" class="chat-send-btn" aria-label="Enviar">➤</button>
+      </form>
+    </div>
+
+    <!-- Botón circular flotante con dibujo de agente mono -->
+    <button id="chatLauncherBtn" class="chat-launcher" onclick="toggleChatDrawer()" aria-label="Abrir chat con tu coach">
+      <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+        <!-- Antena con corazoncito/bolita -->
+        <circle cx="32" cy="7" r="4.5" fill="#D96B52"/>
+        <path d="M32 11.5V18" stroke="#23201E" stroke-width="3.2" stroke-linecap="round"/>
+        <!-- Orejas -->
+        <circle cx="10" cy="36" r="6.5" fill="#FBECE8" stroke="#23201E" stroke-width="3.2"/>
+        <circle cx="54" cy="36" r="6.5" fill="#FBECE8" stroke="#23201E" stroke-width="3.2"/>
+        <!-- Cabeza redondeada -->
+        <rect x="13" y="18" width="38" height="35" rx="17" fill="#FFFFFF" stroke="#23201E" stroke-width="3.2"/>
+        <!-- Ojitos brillantes -->
+        <circle cx="25" cy="33" r="3.4" fill="#23201E"/>
+        <circle cx="39" cy="33" r="3.4" fill="#23201E"/>
+        <circle cx="26.2" cy="31.8" r="1.2" fill="#FFFFFF"/>
+        <circle cx="40.2" cy="31.8" r="1.2" fill="#FFFFFF"/>
+        <!-- Mofletes sonrojados -->
+        <ellipse cx="19.5" cy="39.5" rx="3.5" ry="2.1" fill="#F4A29E"/>
+        <ellipse cx="44.5" cy="39.5" rx="3.5" ry="2.1" fill="#F4A29E"/>
+        <!-- Sonrisa -->
+        <path d="M27 41.5C29.2 44.5 34.8 44.5 37 41.5" stroke="#23201E" stroke-width="2.8" stroke-linecap="round"/>
+      </svg>
+    </button>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
