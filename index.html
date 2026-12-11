@@ -5,13 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Mi Espacio · Fuerza & 5K</title>
   <link rel="manifest" href="manifest.json">
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="./icon.svg">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Mi Plan">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Convierte el SVG de Mochi a PNG para el icono de iPhone -->
+  <script>
+    (function generateAppleIcon() {
+      const img = new Image();
+      img.onload = function () {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FBECE8';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.drawImage(img, 0, 0, 512, 512);
+        document.getElementById('appleTouchIcon').href = canvas.toDataURL('image/png');
+      };
+      img.src = './icon.svg';
+    })();
+  </script>
 </head>
 <body>
 
@@ -19,6 +39,9 @@
     <div>
       <span class="eyebrow">RUTINA · 5K · HÁBITOS</span>
       <h1 class="app-title">Mi Plan Diario</h1>
+    </div>
+    </div>
+      <button class="btn-refresh-app" onclick="forceAppUpdate()" title="Buscar actualizaciones">↻</button>
     </div>
     <nav class="tabs" aria-label="Navegación principal">
       <button class="tab-btn active" data-tab="hoy" onclick="switchTab('hoy', this)">
@@ -308,5 +331,15 @@
   </div>
 
   <script src="app.js?v=3"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          reg.update(); // Comprueba actualizaciones cada vez que abres la app
+        });
+      });
+    }
+  </script>
+</body>
 </body>
 </html>

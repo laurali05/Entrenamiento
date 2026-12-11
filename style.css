@@ -1205,3 +1205,25 @@ canvas {
   padding-top: 1rem;
   border-top: 1px solid var(--border);
 }
+
+.btn-refresh-app {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow);
+  transition: transform 0.2s, color 0.2s;
+}
+
+.btn-refresh-app:active {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
