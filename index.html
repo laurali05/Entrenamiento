@@ -2,16 +2,16 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Mi Espacio · Fuerza & 5K</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Mi Plan">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
@@ -20,49 +20,28 @@
       <span class="eyebrow">RUTINA · 5K · HÁBITOS</span>
       <h1 class="app-title">Mi Plan Diario</h1>
     </div>
-    <nav class="tabs">
-      <button class="tab-btn active" onclick="switchTab('entreno', this)">Hoy</button>
-      <button class="tab-btn" onclick="switchTab('progreso', this)">Hábitos & Peso</button>
+    <!-- Navegación en 3 pestañas (arriba en PC, barra inferior fija en móvil) -->
+    <nav class="tabs" aria-label="Navegación principal">
+      <button class="tab-btn active" data-tab="hoy" onclick="switchTab('hoy', this)">
+        <span class="tab-icon">✨</span>
+        <span>Hoy</span>
+      </button>
+      <button class="tab-btn" data-tab="entreno" onclick="switchTab('entreno', this)">
+        <span class="tab-icon">💪</span>
+        <span>Entreno</span>
+      </button>
+      <button class="tab-btn" data-tab="progreso" onclick="switchTab('progreso', this)">
+        <span class="tab-icon">📈</span>
+        <span>Progreso</span>
+      </button>
     </nav>
   </header>
 
-  <!-- VISTA 1: ENTRENAMIENTO DIARIO -->
-  <main id="view-entreno">
+  <!-- ========================================== -->
+  <!-- PESTAÑA 1: HOY (CICLO, COMODINES, HÁBITOS)  -->
+  <!-- ========================================== -->
+  <main id="view-hoy">
     
-    <!-- Selectores principales -->
-    <section class="controls-grid">
-      <div class="select-wrapper">
-        <label for="weekSelector">Semana del Plan</label>
-        <select id="weekSelector" onchange="saveWeekAndRender()">
-          <option value="1">Semana 1 · Base 5K</option>
-          <option value="2">Semana 2 · Base 5K</option>
-          <option value="3">Semana 3 · Base 5K</option>
-          <option value="4">Semana 4 · Descarga</option>
-          <option value="5">Semana 5 · Continuidad</option>
-          <option value="6">Semana 6 · Continuidad</option>
-          <option value="7">Semana 7 · Continuidad</option>
-          <option value="8">Semana 8 · Continuidad</option>
-          <option value="9">Semana 9 · Afinar 5K</option>
-          <option value="10">Semana 10 · Afinar 5K</option>
-          <option value="11">Semana 11 · Afinar 5K</option>
-          <option value="12">Semana 12 · Carrera 5K</option>
-        </select>
-      </div>
-
-      <div class="select-wrapper">
-        <label for="daySelector">Día de la semana</label>
-        <select id="daySelector" onchange="renderSession()">
-          <option value="1">Lunes · Carrera 1</option>
-          <option value="2">Martes · Pasos</option>
-          <option value="3">Miércoles · Pierna</option>
-          <option value="4">Jueves · Carrera 2</option>
-          <option value="5">Viernes · Tren Superior</option>
-          <option value="6">Sábado · Pasos</option>
-          <option value="0">Domingo · Glúteo</option>
-        </select>
-      </div>
-    </section>
-
     <!-- Panel de Ciclo Menstrual + Comodines -->
     <section class="wellness-grid">
       <div class="mini-card">
@@ -100,6 +79,56 @@
       <div class="habits-pills-grid" id="todayHabitsContainer"></div>
     </section>
 
+    <!-- Acceso directo rápido a la sesión de hoy -->
+    <button class="quick-workout-banner" onclick="goToWorkoutTab()">
+      <div>
+        <span class="quick-banner-eyebrow">SESIÓN DE HOY</span>
+        <div id="quickWorkoutTitle" class="quick-banner-title">Cargando sesión...</div>
+      </div>
+      <span class="quick-banner-arrow">Ver rutina →</span>
+    </button>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- PESTAÑA 2: ENTRENO (GYM HEVY Y PLAN 5K)    -->
+  <!-- ========================================== -->
+  <main id="view-entreno" class="hidden">
+    
+    <!-- Selectores principales -->
+    <section class="controls-grid">
+      <div class="select-wrapper">
+        <label for="weekSelector">Semana del Plan</label>
+        <select id="weekSelector" onchange="saveWeekAndRender()">
+          <option value="1">Semana 1 · Base 5K</option>
+          <option value="2">Semana 2 · Base 5K</option>
+          <option value="3">Semana 3 · Base 5K</option>
+          <option value="4">Semana 4 · Descarga</option>
+          <option value="5">Semana 5 · Continuidad</option>
+          <option value="6">Semana 6 · Continuidad</option>
+          <option value="7">Semana 7 · Continuidad</option>
+          <option value="8">Semana 8 · Continuidad</option>
+          <option value="9">Semana 9 · Afinar 5K</option>
+          <option value="10">Semana 10 · Afinar 5K</option>
+          <option value="11">Semana 11 · Afinar 5K</option>
+          <option value="12">Semana 12 · Carrera 5K</option>
+        </select>
+      </div>
+
+      <div class="select-wrapper">
+        <label for="daySelector">Día de la semana</label>
+        <select id="daySelector" onchange="renderSession()">
+          <option value="1">Lunes · Carrera 1</option>
+          <option value="2">Martes · Pasos</option>
+          <option value="3">Miércoles · Pierna</option>
+          <option value="4">Jueves · Carrera 2</option>
+          <option value="5">Viernes · Tren Superior</option>
+          <option value="6">Sábado · Pasos</option>
+          <option value="0">Domingo · Glúteo</option>
+        </select>
+      </div>
+    </section>
+
     <!-- Cabecera de sesión + Modo Express -->
     <div class="session-toolbar">
       <span id="sessionBadge" class="session-badge"></span>
@@ -111,7 +140,9 @@
 
   </main>
 
-  <!-- VISTA 2: HÁBITOS, GRÁFICA Y RECOMPENSAS -->
+  <!-- ========================================== -->
+  <!-- PESTAÑA 3: PROGRESO (MAPA, PESO, PREMIOS)  -->
+  <!-- ========================================== -->
   <main id="view-progreso" class="hidden">
     
     <!-- 1. Tarjeta Tracker de Hábitos por puntos -->
@@ -119,7 +150,7 @@
       <div class="habit-board-header">
         <div>
           <h2 class="chart-title">Mapa de hábitos</h2>
-          <p class="chart-subtitle" id="habitMonthLabel">Constancia mensual · Toca un punto para marcar</p>
+          <p class="chart-subtitle" id="habitMonthLabel">Constancia mensual · Toca un punto</p>
         </div>
         <div class="month-nav">
           <button class="btn-ghost" onclick="changeHabitMonth(-1)">‹</button>
@@ -137,7 +168,7 @@
       <div class="habit-board-header">
         <div>
           <h2 class="chart-title">Premios por constancia</h2>
-          <p class="chart-subtitle">Acumula puntos y días top (≥4 hábitos/día) este mes</p>
+          <p class="chart-subtitle">Acumula puntos y días top (≥4 hábitos/día)</p>
         </div>
         <div class="habit-stats-badges" id="habitStatsBadges"></div>
       </div>
@@ -155,8 +186,8 @@
       </div>
       
       <div class="weight-form">
-        <input type="number" id="weightInput" placeholder="Peso (kg)" step="0.1">
-        <input type="number" id="fatInput" placeholder="% Grasa (opc.)" step="0.1">
+        <input type="number" id="weightInput" placeholder="Peso (kg)" step="0.1" inputmode="decimal">
+        <input type="number" id="fatInput" placeholder="% Grasa (opc.)" step="0.1" inputmode="decimal">
         <button class="btn-primary" onclick="addWeight()">Añadir</button>
       </div>
 
@@ -184,7 +215,7 @@
       <div class="habit-board-header">
         <div>
           <h2 class="chart-title">Objetivos por cada kg</h2>
-          <p class="chart-subtitle">Se desbloquean solos al registrar el peso o tocando el círculo</p>
+          <p class="chart-subtitle">Se desbloquean solos o tocando el círculo</p>
         </div>
         <span id="weightGoalsCounter" class="badge-pill">1 / 13</span>
       </div>
@@ -267,24 +298,18 @@
 
     <!-- Botón circular flotante con dibujo de agente mono -->
     <button id="chatLauncherBtn" class="chat-launcher" onclick="toggleChatDrawer()" aria-label="Abrir chat con tu coach">
-      <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
-        <!-- Antena con corazoncito/bolita -->
+      <svg viewBox="0 0 64 64" width="36" height="36" fill="none">
         <circle cx="32" cy="7" r="4.5" fill="#D96B52"/>
         <path d="M32 11.5V18" stroke="#23201E" stroke-width="3.2" stroke-linecap="round"/>
-        <!-- Orejas -->
         <circle cx="10" cy="36" r="6.5" fill="#FBECE8" stroke="#23201E" stroke-width="3.2"/>
         <circle cx="54" cy="36" r="6.5" fill="#FBECE8" stroke="#23201E" stroke-width="3.2"/>
-        <!-- Cabeza redondeada -->
         <rect x="13" y="18" width="38" height="35" rx="17" fill="#FFFFFF" stroke="#23201E" stroke-width="3.2"/>
-        <!-- Ojitos brillantes -->
         <circle cx="25" cy="33" r="3.4" fill="#23201E"/>
         <circle cx="39" cy="33" r="3.4" fill="#23201E"/>
         <circle cx="26.2" cy="31.8" r="1.2" fill="#FFFFFF"/>
         <circle cx="40.2" cy="31.8" r="1.2" fill="#FFFFFF"/>
-        <!-- Mofletes sonrojados -->
         <ellipse cx="19.5" cy="39.5" rx="3.5" ry="2.1" fill="#F4A29E"/>
         <ellipse cx="44.5" cy="39.5" rx="3.5" ry="2.1" fill="#F4A29E"/>
-        <!-- Sonrisa -->
         <path d="M27 41.5C29.2 44.5 34.8 44.5 37 41.5" stroke="#23201E" stroke-width="2.8" stroke-linecap="round"/>
       </svg>
     </button>

@@ -138,7 +138,7 @@ function getPlanCarrera(semana, dia) {
 }
 
 // ==========================================
-// 4. ESTADO GLOBAL, CICLO Y INICIALIZACIÓN
+// 4. ESTADO GLOBAL, NAVEGACIÓN E INICIO
 // ==========================================
 let isExpressMode = false;
 
@@ -155,6 +155,28 @@ function getTodayStr() {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+
+  document.getElementById('view-hoy').classList.toggle('hidden', tab !== 'hoy');
+  document.getElementById('view-entreno').classList.toggle('hidden', tab !== 'entreno');
+  document.getElementById('view-progreso').classList.toggle('hidden', tab !== 'progreso');
+
+  if (tab === 'progreso') {
+    renderHabitMatrix();
+    renderHabitRewards();
+    renderChart();
+    renderWeightGoals();
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function goToWorkoutTab() {
+  const entrenoBtn = document.querySelector('.tab-btn[data-tab="entreno"]');
+  switchTab('entreno', entrenoBtn);
 }
 
 function init() {
@@ -301,7 +323,7 @@ async function callGeminiModels(apiKey, systemPrompt, contentsArray) {
 
   for (const model of modelsToTry) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000); // Máx 15 segundos
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -358,14 +380,12 @@ async function handleChatSubmit(e) {
     return;
   }
 
-  // Añadir mensaje de usuario al historial y pintar
   const hist = getChatHistory();
   hist.push({ role: 'user', text: userText });
   localStorage.setItem('mochi_chat_history', JSON.stringify(hist));
   inputEl.value = '';
   renderChatMessages();
 
-  // Indicador de escribiendo
   const box = document.getElementById('chatMessages');
   const typingDiv = document.createElement('div');
   typingDiv.className = 'msg-bubble bot typing-dots';
@@ -374,7 +394,6 @@ async function handleChatSubmit(e) {
   box.scrollTop = box.scrollHeight;
   btnSend.disabled = true;
 
-  // Contexto actual en tiempo real
   const todayStr = getTodayStr();
   const log = getHabitsLog();
   const doneIds = log[todayStr] || [];
@@ -403,7 +422,6 @@ INSTRUCCIONES:
 - Si está mala (como dolor de tripa o enferma), dile claramente que hoy prioridad absoluta es recuperarse, hidratarse y descansar sin culpa, y que use un comodín si toca entreno.
 - Si lleva días atascada en el estudio, dale 1 o 2 micro-estrategias muy concretas para desbloquearse mañana (ej. bloques cortos de 25 min, empezar por lo más fácil).`;
 
-  // Preparamos los últimos 10 turnos de conversación para la API
   const recentTurns = hist.slice(-10).map(m => ({
     role: m.role === 'user' ? 'user' : 'model',
     parts: [{ text: m.text }]
@@ -486,7 +504,7 @@ function renderHabitMatrix() {
 
   const monthName = habitViewDate.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
   document.getElementById('habitMonthLabel').textContent =
-    `${monthName.charAt(0).toUpperCase() + monthName.slice(1)} · Toca un punto para marcar`;
+    `${monthName.charAt(0).toUpperCase() + monthName.slice(1)} · Toca un punto`;
 
   let headerCells = '';
   for (let d = 1; d <= 31; d++) {
@@ -700,7 +718,7 @@ function resetWildcards() {
 }
 
 // ==========================================
-// 8. RENDERIZADO DE GUÍA LIMPIA
+// 8. RENDERIZADO DE GUÍA DE ENTRENAMIENTO
 // ==========================================
 function saveWeekAndRender() {
   const w = document.getElementById('weekSelector').value;
@@ -721,6 +739,7 @@ function renderSession() {
   const container = document.getElementById('sessionContainer');
   const badge = document.getElementById('sessionBadge');
   const btnExpress = document.getElementById('btnExpress');
+  const quickTitle = document.getElementById('quickWorkoutTitle');
 
   let plan;
   const isGymDay = (dia === 3 || dia === 5 || dia === 0);
@@ -746,8 +765,10 @@ function renderSession() {
     btnExpress.classList.remove('active');
   }
 
-  badge.textContent = isExpressMode ? `${plan.titulo} (Express)` : plan.titulo;
+  const finalTitle = isExpressMode ? `${plan.titulo} (Express)` : plan.titulo;
+  badge.textContent = finalTitle;
   badge.className = plan.esCarrera ? 'session-badge run-badge' : 'session-badge';
+  if (quickTitle) quickTitle.textContent = finalTitle;
 
   const bloquesMostrar = (isGymDay && isExpressMode)
     ? plan.bloques.filter(b => b.express)
@@ -773,19 +794,6 @@ function renderSession() {
 // ==========================================
 // 9. GRÁFICA DE PROGRESO Y OBJETIVOS POR KILO
 // ==========================================
-function switchTab(tab, btn) {
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  document.getElementById('view-entreno').classList.toggle('hidden', tab !== 'entreno');
-  document.getElementById('view-progreso').classList.toggle('hidden', tab !== 'progreso');
-  if (tab === 'progreso') {
-    renderHabitMatrix();
-    renderHabitRewards();
-    renderChart();
-    renderWeightGoals();
-  }
-}
-
 function getWeightGoals() {
   let goals = JSON.parse(localStorage.getItem('weight_goals_list') || 'null');
   if (!goals) {
