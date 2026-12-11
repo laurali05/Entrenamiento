@@ -320,7 +320,7 @@ function handleChatKeydown(e) {
 }
 
 async function callGeminiModels(apiKey, systemPrompt, contentsArray) {
-  const modelsToTry = ['gemini-3.8-flash', 'gemini-2.5-flash'];
+  const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
   let lastError = null;
 
   for (const model of modelsToTry) {
