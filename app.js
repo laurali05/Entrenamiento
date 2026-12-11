@@ -125,7 +125,7 @@ function getPlanCarrera(semana, dia) {
     }
   };
 
-  const sesion = planes[semana][dia];
+  const sesion = (planes[semana] || planes[1])[dia];
   return {
     titulo: dia === 1 ? `Carrera · Fondo (Semana ${semana})` : `Carrera · Ritmo (Semana ${semana})`,
     esCarrera: true,
@@ -736,16 +736,46 @@ function toggleExpressMode() {
 }
 
 function getRoutineStore() {
-  let r = JSON.parse(localStorage.getItem('custom_routine_store') || 'null');
-  if (!r) {
-    // Si tu archivo original tenía otra constante de rutinas, úsala como respaldo
-    const fallback = (typeof DEFAULT_ROUTINE_TEMPLATE !== 'undefined')
-      ? DEFAULT_ROUTINE_TEMPLATE
-      : (typeof RUTINAS !== 'undefined' ? RUTINAS : {});
-    r = JSON.parse(JSON.stringify(fallback));
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem('custom_routine_store') || 'null'); } catch (e) { r = null; }
+  // Si no existe o quedó vacía/corrupta, se reconstruye desde RUTINAS_GYM
+  if (!r || !r[3] || !r[5] || !r[0]) {
+    r = JSON.parse(JSON.stringify(RUTINAS_GYM));
     localStorage.setItem('custom_routine_store', JSON.stringify(r));
   }
+  Object.values(r).forEach(p => { p.esGym = true; });
   return r;
+}
+
+function getPlanPasos() {
+  return {
+    titulo: "Día de pasos · 10.000",
+    esGym: false,
+    bloques: [
+      { nombre: "Objetivo del día", objetivo: "10.000 pasos", nota: "Camina a ritmo cómodo, repartidos durante el día" },
+      { nombre: "Recuperación", objetivo: "Suave", nota: "Descanso de fuerza y carrera: movilidad y estiramientos si te apetece" }
+    ]
+  };
+}
+
+// Devuelve la sesión del día: carrera y pasos se calculan, el gym viene de la rutina guardada
+function getPlanForDay(dia) {
+  if (dia === 1 || dia === 4) {
+    const wEl = document.getElementById('weekSelector');
+    const semana = parseInt(wEl && wEl.value) || 1;
+    return getPlanCarrera(semana, dia);
+  }
+  if (dia === 2 || dia === 6) return getPlanPasos();
+  return getRoutineStore()[dia];
+}
+
+function deleteExerciseFromDay(dia, idx) {
+  const routines = getRoutineStore();
+  if (!routines[dia] || !routines[dia].bloques) return;
+  if (!confirm('¿Eliminar este ejercicio de la rutina?')) return;
+  routines[dia].bloques.splice(idx, 1);
+  localStorage.setItem('custom_routine_store', JSON.stringify(routines));
+  renderSession();
 }
 
 function toggleExerciseExpress(dia, idx) {
@@ -760,8 +790,7 @@ function renderSession() {
   const selector = document.getElementById('daySelector');
   if (!selector) return;
   const dia = parseInt(selector.value);
-  const routines = getRoutineStore();
-  const plan = routines[dia];
+  const plan = getPlanForDay(dia);
   const container = document.getElementById('sessionContainer');
   const badge = document.getElementById('sessionBadge');
   const btnExpress = document.getElementById('btnExpress');
@@ -818,7 +847,7 @@ function renderSession() {
             ⚡
           </button>
         ` : ''}
-        <button type="button" class="del-btn" onclick="deleteExerciseFromDay(${dia}, ${b.realIdx})" title="Eliminar">✕</button>
+        ${plan.esGym ? `<button type="button" class="del-btn" onclick="deleteExerciseFromDay(${dia}, ${b.realIdx})" title="Eliminar">✕</button>` : ''}
       </div>
     </div>
   `).join('');
