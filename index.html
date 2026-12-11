@@ -15,12 +15,11 @@
 </head>
 <body>
 
-  <header class="top-bar">
+ <header class="top-bar">
     <div>
       <span class="eyebrow">RUTINA · 5K · HÁBITOS</span>
       <h1 class="app-title">Mi Plan Diario</h1>
     </div>
-    <!-- Navegación en 3 pestañas (arriba en PC, barra inferior fija en móvil) -->
     <nav class="tabs" aria-label="Navegación principal">
       <button class="tab-btn active" data-tab="hoy" onclick="switchTab('hoy', this)">
         <span class="tab-icon">✨</span>
@@ -34,6 +33,10 @@
         <span class="tab-icon">📈</span>
         <span>Progreso</span>
       </button>
+      <button class="tab-btn" data-tab="premios" onclick="switchTab('premios', this)">
+        <span class="tab-icon">🎁</span>
+        <span>Premios</span>
+      </button>
     </nav>
   </header>
 
@@ -41,8 +44,6 @@
   <!-- PESTAÑA 1: HOY (CICLO, COMODINES, HÁBITOS)  -->
   <!-- ========================================== -->
   <main id="view-hoy">
-    
-    <!-- Panel de Ciclo Menstrual + Comodines -->
     <section class="wellness-grid">
       <div class="mini-card">
         <div class="mini-header">
@@ -70,7 +71,6 @@
       </div>
     </section>
 
-    <!-- Checklist rápido de hábitos de hoy -->
     <section class="habits-today-card">
       <div class="habits-today-header">
         <span class="mini-title">✨ Hábitos de hoy</span>
@@ -79,23 +79,19 @@
       <div class="habits-pills-grid" id="todayHabitsContainer"></div>
     </section>
 
-    <!-- Acceso directo rápido a la sesión de hoy -->
-    <button class="quick-workout-banner" onclick="goToWorkoutTab()">
+    <button class="quick-workout-banner" onclick="switchTab('entreno', document.querySelector('[data-tab=entreno]'))">
       <div>
         <span class="quick-banner-eyebrow">SESIÓN DE HOY</span>
         <div id="quickWorkoutTitle" class="quick-banner-title">Cargando sesión...</div>
       </div>
       <span class="quick-banner-arrow">Ver rutina →</span>
     </button>
-
   </main>
 
   <!-- ========================================== -->
   <!-- PESTAÑA 2: ENTRENO (GYM HEVY Y PLAN 5K)    -->
   <!-- ========================================== -->
   <main id="view-entreno" class="hidden">
-    
-    <!-- Selectores principales -->
     <section class="controls-grid">
       <div class="select-wrapper">
         <label for="weekSelector">Semana del Plan</label>
@@ -129,23 +125,18 @@
       </div>
     </section>
 
-    <!-- Cabecera de sesión + Modo Express -->
     <div class="session-toolbar">
       <span id="sessionBadge" class="session-badge"></span>
       <button id="btnExpress" class="btn-express hidden" onclick="toggleExpressMode()">⚡ Modo Express (30m)</button>
     </div>
 
-    <!-- Guía visual de la sesión -->
     <div id="sessionContainer"></div>
-
   </main>
 
   <!-- ========================================== -->
-  <!-- PESTAÑA 3: PROGRESO (MAPA, PESO, PREMIOS)  -->
+  <!-- PESTAÑA 3: PROGRESO (MAPA Y GRÁFICA)       -->
   <!-- ========================================== -->
   <main id="view-progreso" class="hidden">
-    
-    <!-- 1. Tarjeta Tracker de Hábitos por puntos -->
     <section class="chart-card" style="margin-bottom: 1rem;">
       <div class="habit-board-header">
         <div>
@@ -163,21 +154,7 @@
       </div>
     </section>
 
-    <!-- 2. Tarjeta Recompensas por Constancia (Hábitos) -->
-    <section class="chart-card" style="margin-bottom: 1rem;">
-      <div class="habit-board-header">
-        <div>
-          <h2 class="chart-title">Premios por constancia</h2>
-          <p class="chart-subtitle">Acumula puntos y días top (≥4 hábitos/día)</p>
-        </div>
-        <div class="habit-stats-badges" id="habitStatsBadges"></div>
-      </div>
-
-      <div id="habitRewardsList" class="rewards-grid"></div>
-    </section>
-
-    <!-- 3. Tarjeta Gráfica de Peso y % Grasa Corporal -->
-    <section class="chart-card" style="margin-bottom: 1rem;">
+    <section class="chart-card">
       <div class="chart-header">
         <div>
           <h2 class="chart-title">Evolución de peso y grasa</h2>
@@ -209,8 +186,24 @@
 
       <div class="weight-list" id="weightList"></div>
     </section>
+  </main>
 
-    <!-- 4. Tarjeta Objetivos por Kilo Perdido -->
+  <!-- ========================================== -->
+  <!-- PESTAÑA 4: PREMIOS Y RECOMPENSAS           -->
+  <!-- ========================================== -->
+  <main id="view-premios" class="hidden">
+    <section class="chart-card" style="margin-bottom: 1rem;">
+      <div class="habit-board-header">
+        <div>
+          <h2 class="chart-title">Premios por constancia</h2>
+          <p class="chart-subtitle">Acumula puntos y días top (≥4 hábitos/día)</p>
+        </div>
+        <div class="habit-stats-badges" id="habitStatsBadges"></div>
+      </div>
+
+      <div id="habitRewardsList" class="rewards-grid"></div>
+    </section>
+
     <section class="chart-card">
       <div class="habit-board-header">
         <div>
@@ -222,7 +215,6 @@
 
       <div id="weightRewardsList" class="weight-goals-list"></div>
 
-      <!-- Copia de seguridad JSON -->
       <div class="backup-bar">
         <button class="btn-soft" onclick="exportData()">⬇ Guardar copia (JSON)</button>
         <label class="btn-soft file-label">
@@ -231,7 +223,6 @@
         </label>
       </div>
     </section>
-
   </main>
 
   <!-- ========================================== -->

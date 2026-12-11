@@ -164,11 +164,13 @@ function switchTab(tab, btn) {
   document.getElementById('view-hoy').classList.toggle('hidden', tab !== 'hoy');
   document.getElementById('view-entreno').classList.toggle('hidden', tab !== 'entreno');
   document.getElementById('view-progreso').classList.toggle('hidden', tab !== 'progreso');
+  document.getElementById('view-premios').classList.toggle('hidden', tab !== 'premios');
 
   if (tab === 'progreso') {
     renderHabitMatrix();
-    renderHabitRewards();
     renderChart();
+  } else if (tab === 'premios') {
+    renderHabitRewards();
     renderWeightGoals();
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -949,7 +951,6 @@ function renderChart() {
   ctx.font = '600 12px Plus Jakarta Sans, system-ui';
   ctx.fillText('Valor (kg / %)', 0, 0);
   ctx.restore();
-
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.font = '500 11px Plus Jakarta Sans, system-ui';

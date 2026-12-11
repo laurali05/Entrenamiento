@@ -123,13 +123,13 @@ body {
     flex: 1;
     flex-direction: column;
     gap: 0.15rem;
-    padding: 0.4rem 0.25rem;
-    font-size: 0.74rem;
+    padding: 0.4rem 0.15rem;
+    font-size: 0.72rem;
     border-radius: 10px;
   }
 
   .tab-icon {
-    font-size: 1.1rem;
+    font-size: 1.05rem;
   }
 
   .tab-btn.active {
