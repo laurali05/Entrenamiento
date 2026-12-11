@@ -735,62 +735,75 @@ function toggleExpressMode() {
   renderSession();
 }
 
+function toggleExerciseExpress(dia, idx) {
+  const routines = getRoutineStore();
+  if (!routines[dia] || !routines[dia].bloques[idx]) return;
+  routines[dia].bloques[idx].express = !routines[dia].bloques[idx].express;
+  localStorage.setItem('custom_routine_store', JSON.stringify(routines));
+  renderSession();
+}
+
 function renderSession() {
   const dia = parseInt(document.getElementById('daySelector').value);
-  const semana = parseInt(document.getElementById('weekSelector').value);
+  const routines = getRoutineStore();
+  const plan = routines[dia];
   const container = document.getElementById('sessionContainer');
   const badge = document.getElementById('sessionBadge');
   const btnExpress = document.getElementById('btnExpress');
   const quickTitle = document.getElementById('quickWorkoutTitle');
 
-  let plan;
-  const isGymDay = (dia === 3 || dia === 5 || dia === 0);
-
-  if (isGymDay) {
-    plan = RUTINAS_GYM[dia];
+  if (plan.esGym && plan.bloques.length > 0) {
     btnExpress.classList.remove('hidden');
-  } else if (dia === 1 || dia === 4) {
-    plan = getPlanCarrera(semana, dia);
-    btnExpress.classList.add('hidden');
-    isExpressMode = false;
-    btnExpress.classList.remove('active');
   } else {
-    plan = {
-      titulo: "Descanso Activo · Pasos",
-      bloques: [
-        { nombre: "Objetivo de pasos", objetivo: "10.000 pasos", nota: "Divide en 3 paseos de 15-20 min entre bloques de estudio." },
-        { nombre: "Movilidad opcional", objetivo: "10 min", nota: "Estiramientos suaves de cadera y espalda tras estudiar." }
-      ]
-    };
     btnExpress.classList.add('hidden');
     isExpressMode = false;
     btnExpress.classList.remove('active');
   }
 
-  const finalTitle = isExpressMode ? `${plan.titulo} (Express)` : plan.titulo;
+  const finalTitle = isExpressMode ? `${plan.titulo} (Express 30m)` : plan.titulo;
   badge.textContent = finalTitle;
-  badge.className = plan.esCarrera ? 'session-badge run-badge' : 'session-badge';
+  badge.className = plan.esGym ? 'session-badge' : 'session-badge run-badge';
   if (quickTitle) quickTitle.textContent = finalTitle;
 
-  const bloquesMostrar = (isGymDay && isExpressMode)
-    ? plan.bloques.filter(b => b.express)
-    : plan.bloques;
+  // Guardamos el índice real para que al borrar o marcar ⚡ no falle en Modo Express
+  const bloquesConIndice = plan.bloques.map((b, realIdx) => ({ ...b, realIdx }));
+  const bloquesMostrar = (plan.esGym && isExpressMode)
+    ? bloquesConIndice.filter(b => b.express)
+    : bloquesConIndice;
 
-  const rowsHtml = bloquesMostrar.map(b => `
+  const expressBanner = (plan.esGym && isExpressMode)
+    ? `<div style="background:var(--accent-soft); color:var(--accent); padding:0.65rem 0.9rem; border-radius:12px; font-size:0.78rem; font-weight:700; margin-bottom:0.75rem;">
+         ⚡ Selección clave activa: haz 3 series efectivas por ejercicio con 90s-2m de descanso. Toca ⚡ en modo normal para elegir qué ejercicios entran aquí.
+       </div>`
+    : '';
+
+  const rowsHtml = bloquesMostrar.map((b) => `
     <div class="guide-row">
       <div class="guide-main">
         <div class="guide-title">${b.nombre}</div>
-        <div class="guide-note">${b.nota}</div>
+        <div class="guide-note">${b.nota || ''}</div>
       </div>
-      <span class="guide-pill ${plan.esCarrera ? 'run-pill' : ''}">${b.objetivo}</span>
+      <div style="display:flex; align-items:center; gap:0.35rem;">
+        <span class="guide-pill ${!plan.esGym ? 'run-pill' : ''}">${b.objetivo}</span>
+        ${plan.esGym ? `
+          <button type="button"
+            onclick="toggleExerciseExpress(${dia}, ${b.realIdx})"
+            title="${b.express ? 'Incluido en Modo Express' : 'Añadir a Modo Express'}"
+            style="border:1px solid var(--border); background:${b.express ? 'var(--accent-soft)' : 'transparent'}; color:${b.express ? 'var(--accent)' : 'var(--text-muted)'}; border-radius:8px; width:28px; height:28px; font-size:0.8rem; cursor:pointer; opacity:${b.express ? '1' : '0.45'};">
+            ⚡
+          </button>
+        ` : ''}
+        <button type="button" class="del-btn" onclick="deleteExerciseFromDay(${dia}, ${b.realIdx})" title="Eliminar">✕</button>
+      </div>
     </div>
   `).join('');
 
-  const footerTip = isGymDay
-    ? `<p class="hevy-tip">Registra tus pesos y descansos directamente en <strong>Hevy</strong>.</p>`
-    : (plan.esCarrera ? `<p class="hevy-tip">Configura los intervalos de hoy en tu <strong>Garmin</strong>.</p>` : '');
-
-  container.innerHTML = `<div class="guide-card">${rowsHtml}</div>${footerTip}`;
+  container.innerHTML = `
+    ${expressBanner}
+    <div class="guide-card">
+      ${rowsHtml || '<div class="guide-row"><div class="guide-note">No hay ejercicios marcados con ⚡ para este día. Desactiva Modo Express y toca ⚡ en los ejercicios clave.</div></div>'}
+    </div>
+  `;
 }
 
 // ==========================================
