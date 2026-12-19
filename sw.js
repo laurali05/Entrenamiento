@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mi-plan-cache-v14';
+const CACHE_NAME = 'mi-plan-cache-v15';
 const ASSETS = [
   './',
   './index.html',

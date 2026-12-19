@@ -387,6 +387,7 @@ input:focus {
   text-align: left;
   font-family: inherit;
   cursor: pointer;
+  gap: 0.75rem;
   transition: border-color 0.2s, transform 0.15s;
 }
 
@@ -417,6 +418,26 @@ input:focus {
   padding: 0.35rem 0.7rem;
   border-radius: 20px;
   white-space: nowrap;
+}
+
+.btn-check-workout {
+  padding: 0.36rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+
+.btn-check-workout.active {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: #FFFFFF;
 }
 
 /* Barra de sesión y botón Express (Pestaña Entreno) */

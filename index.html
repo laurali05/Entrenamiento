@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -91,13 +91,22 @@
     </section>
 
     <!-- Acceso directo a lo que toca entrenar hoy -->
-    <button type="button" class="quick-workout-banner" onclick="switchTab('entreno', document.querySelectorAll('.tab-btn')[1])">
+    <div class="quick-workout-banner" onclick="switchTab('entreno', document.querySelectorAll('.tab-btn')[1])">
       <div>
         <span class="quick-banner-eyebrow">SESIÓN DE HOY</span>
         <div id="quickWorkoutTitle" class="quick-banner-title">Gimnasio · Pierna</div>
       </div>
-      <span class="quick-banner-arrow">Ver rutina →</span>
-    </button>
+      <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:flex-end;">
+        <button
+          id="btnQuickWorkoutCheck"
+          type="button"
+          onclick="toggleWorkoutCheck(event)"
+          class="btn-check-workout">
+          Marcar hecho
+        </button>
+        <span class="quick-banner-arrow">Ver rutina →</span>
+      </div>
+    </div>
   </main>
 
   <!-- ========================================== -->
@@ -363,7 +372,7 @@
     </button>
   </div>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(() => {});

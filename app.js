@@ -238,6 +238,7 @@ function init() {
   renderWeeklyCalendar();
   updateDaySelectorLabels();
   renderSession();
+  updateQuickWorkoutCheckUI();
   renderChatMessages();
   renderHabitMatrix();
   renderHabitRewards();
@@ -497,6 +498,24 @@ function toggleHabit(dateStr, habitId) {
   renderTodayHabits();
   renderHabitMatrix();
   renderHabitRewards();
+  updateQuickWorkoutCheckUI();
+}
+
+function toggleWorkoutCheck(event) {
+  if (event) event.stopPropagation();
+  toggleHabit(getTodayStr(), 'workout');
+}
+
+function updateQuickWorkoutCheckUI() {
+  const btn = document.getElementById('btnQuickWorkoutCheck');
+  if (!btn) return;
+
+  const todayStr = getTodayStr();
+  const log = getHabitsLog();
+  const isDone = (log[todayStr] || []).includes('workout');
+
+  btn.textContent = isDone ? '✓ Entreno hecho' : 'Marcar hecho';
+  btn.classList.toggle('active', isDone);
 }
 
 function renderTodayHabits() {
@@ -1004,6 +1023,8 @@ function renderSession() {
       ${rowsHtml || '<div class="guide-row"><div class="guide-note">No hay ejercicios marcados con ⚡ para este día.</div></div>'}
     </div>
   `;
+
+  updateQuickWorkoutCheckUI();
 }
 
 // ==========================================
