@@ -235,8 +235,9 @@ function init() {
   renderTodayHabits();
   renderWildcards();
   updateExamModeUI();
-  renderSession();
   renderWeeklyCalendar();
+  updateDaySelectorLabels();
+  renderSession();
   renderChatMessages();
   renderHabitMatrix();
   renderHabitRewards();
@@ -831,7 +832,6 @@ function buildExamFullBodyPlan() {
   };
 }
 
-// Actualiza el texto de cada opción del desplegable "Día de la semana"
 function updateDaySelectorLabels() {
   const selector = document.getElementById('daySelector');
   if (!selector) return;
@@ -1297,6 +1297,65 @@ function deleteCalendarEvent(dayId, idx) {
   recalculateAutoWorkouts(true);
 }
 
+// Permite mover manualmente un entrenamiento automático (día y hora)
+function editAutoWorkout(dayId, idx) {
+  const autoWorkouts = getAutoWorkoutsStore();
+  if (!autoWorkouts[dayId] || !autoWorkouts[dayId][idx]) return;
+
+  const ev = autoWorkouts[dayId][idx];
+  const dayNames = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 0: 'Domingo' };
+
+  const newDayInput = prompt(
+    `Mover "${ev.title}" (${dayNames[dayId]} ${ev.start}–${ev.end})\n\n¿A qué día lo pasas?\nEscribe el número: 1=Lun, 2=Mar, 3=Mié, 4=Jue, 5=Vie, 6=Sáb, 0=Dom`,
+    String(dayId)
+  );
+  if (newDayInput === null) return;
+
+  const newDayId = parseInt(newDayInput.trim(), 10);
+  if (isNaN(newDayId) || newDayId < 0 || newDayId > 6) {
+    alert("Día no válido. Usa un número del 0 (Dom) al 6 (Sáb).");
+    return;
+  }
+
+  const newStartInput = prompt(`¿A qué hora quieres empezar? (formato HH:MM)`, ev.start);
+  if (newStartInput === null) return;
+  const newStart = newStartInput.trim();
+  if (!/^\d{2}:\d{2}$/.test(newStart)) {
+    alert("Formato de hora no válido. Usa HH:MM (ej. 09:30).");
+    return;
+  }
+
+  const durationH = Math.max(0.25, parseTimeToHours(ev.end) - parseTimeToHours(ev.start));
+  const newEnd = formatHoursToTime(parseTimeToHours(newStart) + durationH);
+
+  // 1. Quitamos el entreno del día antiguo
+  autoWorkouts[dayId].splice(idx, 1);
+
+  // 2. Quitamos los paseos automáticos del día destino para no solapar
+  autoWorkouts[newDayId] = (autoWorkouts[newDayId] || []).filter(item => item.category === 'entreno');
+
+  // 3. Añadimos el entreno en el nuevo día y hora
+  autoWorkouts[newDayId].push({
+    ...ev,
+    start: newStart,
+    end: newEnd
+  });
+
+  // 4. Recalculamos las pausas activas en el día antiguo si ya no tiene entreno
+  const store = getWeekCalendarEvents();
+  const oldDayHasWorkout = autoWorkouts[dayId].some(item => item.category === 'entreno');
+  if (!oldDayHasWorkout) {
+    autoWorkouts[dayId] = isExamMode
+      ? scheduleExamStudyWalksForDay(store[dayId] || [])
+      : scheduleSplitWalkBlocksForDay(store[dayId] || []);
+  }
+
+  localStorage.setItem('laura_auto_workouts', JSON.stringify(autoWorkouts));
+  renderWeeklyCalendar();
+  updateDaySelectorLabels();
+  renderSession();
+}
+
 function clearWeekEvents() {
   if (confirm("¿Borrar todos los bloques ocupados de la semana?")) {
     localStorage.removeItem('laura_week_calendar_events');
@@ -1730,7 +1789,7 @@ function renderWeeklyCalendar() {
 
   const dayColumnsHtml = CAL_DAYS_ORDER.map(d => {
     const userEvents = (store[d.id] || []).map((ev, idx) => ({ ...ev, idx, isAuto: false }));
-    const autoEvents = (autoWorkouts[d.id] || []).map(ev => ({ ...ev, isAuto: true }));
+    const autoEvents = (autoWorkouts[d.id] || []).map((ev, idx) => ({ ...ev, idx, isAuto: true }));
     const allEvents = [...userEvents, ...autoEvents];
 
     const blocksHtml = allEvents.map(ev => {
@@ -1740,9 +1799,12 @@ function renderWeeklyCalendar() {
       const topPx = (startH - CAL_START_HOUR) * CAL_PX_PER_HOUR;
       const heightPx = Math.max(24, durationH * CAL_PX_PER_HOUR - 2);
       const catClass = `cat-${ev.category || 'clase'}`;
-      const clickAttr = ev.isAuto ? '' : `onclick="deleteCalendarEvent(${d.id}, ${ev.idx})"`;
+      const isEditableWorkout = ev.isAuto && ev.category === 'entreno';
+      const clickAttr = ev.isAuto
+        ? (isEditableWorkout ? `onclick="editAutoWorkout(${d.id}, ${ev.idx})"` : '')
+        : `onclick="deleteCalendarEvent(${d.id}, ${ev.idx})"`;
       const titleAttr = ev.isAuto
-        ? `${ev.start}-${ev.end} · ${ev.title} (Asignado automáticamente)`
+        ? (isEditableWorkout ? `${ev.start}-${ev.end} · ${ev.title} (Toca para mover de día/hora)` : `${ev.start}-${ev.end} · ${ev.title} (Asignado automáticamente)`)
         : `${ev.start}-${ev.end} · ${ev.title} (Toca para borrar)`;
 
       return `
