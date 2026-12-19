@@ -189,7 +189,6 @@ function toggleExamMode() {
   localStorage.setItem('laura_exam_mode', String(isExamMode));
   updateExamModeUI();
   renderWildcards();
-  renderSession();
   recalculateAutoWorkouts(true);
 }
 
@@ -832,12 +831,69 @@ function buildExamFullBodyPlan() {
   };
 }
 
+// Actualiza el texto de cada opción del desplegable "Día de la semana"
+function updateDaySelectorLabels() {
+  const selector = document.getElementById('daySelector');
+  if (!selector) return;
+
+  const autoWorkouts = getAutoWorkoutsStore();
+
+  const defaultLabels = {
+    1: 'Lunes · Carrera (Fondo)',
+    2: 'Martes · 10.000 pasos',
+    3: 'Miércoles · Gimnasio (Pierna)',
+    4: 'Jueves · Carrera (Ritmo)',
+    5: 'Viernes · Gimnasio (Tren Sup.)',
+    6: 'Sábado · 10.000 pasos',
+    0: 'Domingo · Gimnasio (Glúteo)'
+  };
+
+  Array.from(selector.options).forEach(opt => {
+    const d = parseInt(opt.value, 10);
+    const dayInfo = CAL_DAYS_ORDER.find(x => x.id === d);
+    const dayName = dayInfo ? dayInfo.full : '';
+
+    if (!isExamMode) {
+      opt.textContent = defaultLabels[d] || dayName;
+      return;
+    }
+
+    const autoEvents = autoWorkouts[d] || [];
+    const workout = autoEvents.find(ev => ev.category === 'entreno');
+
+    if (workout) {
+      const t = workout.title.toLowerCase();
+      if (t.includes('full body') || t.includes('gym') || t.includes('💪')) {
+        opt.textContent = `${dayName} · Gimnasio (Full Body)`;
+      } else if (t.includes('carrera') || t.includes('🏃')) {
+        opt.textContent = `${dayName} · Carrera (Plan 5K)`;
+      } else {
+        opt.textContent = `${dayName} · ${workout.title}`;
+      }
+    } else {
+      opt.textContent = `${dayName} · Descanso activo`;
+    }
+  });
+}
+
 function getPlanForDay(dia) {
   if (isExamMode) {
     const wEl = document.getElementById('weekSelector');
     const semana = parseInt(wEl && wEl.value) || 1;
-    if (dia === 1) return getPlanCarrera(semana, 1);
-    if (dia === 3) return buildExamFullBodyPlan();
+    const autoWorkouts = getAutoWorkoutsStore();
+    const autoEvents = autoWorkouts[dia] || [];
+    const workout = autoEvents.find(ev => ev.category === 'entreno');
+
+    if (workout) {
+      const t = workout.title.toLowerCase();
+      if (t.includes('full body') || t.includes('gym') || t.includes('💪')) {
+        return buildExamFullBodyPlan();
+      }
+      if (t.includes('carrera') || t.includes('🏃')) {
+        return getPlanCarrera(semana, 1);
+      }
+    }
+
     return {
       titulo: "Modo Exámenes · Estudio y Descanso Activo",
       esGym: false,
@@ -1579,6 +1635,8 @@ function recalculateAutoWorkouts(triggerAI = false) {
   localStorage.setItem('laura_auto_workouts', JSON.stringify(assignedByDay));
   localStorage.setItem('laura_schedule_algo_version', `${SCHEDULE_ALGO_VERSION}_${isExamMode ? 'exam' : 'normal'}`);
   renderWeeklyCalendar();
+  updateDaySelectorLabels();
+  renderSession();
 
   if (triggerAI) {
     clearTimeout(aiScheduleDebounceTimer);
