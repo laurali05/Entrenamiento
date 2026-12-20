@@ -248,6 +248,8 @@ function init() {
   renderWeightGoals();
   updatePostureCardUI();
   renderSummary();
+  checkMissedWorkoutsAndApplyRules();
+  renderPendingPenalties();
 }
 
 function saveCycleAndRender() {
@@ -2115,6 +2117,9 @@ function renderSummary(period) {
   // Calculamos la racha máxima del periodo (días seguidos con ≥ 4 hábitos)
   const maxStreak = getMaxStreakInDates(periodDateKeys, log, 4);
 
+  const missedLog = JSON.parse(localStorage.getItem('laura_missed_workouts_log') || '[]');
+  const missedInPeriod = missedLog.filter(dateStr => isInPeriod(dateStr)).length;
+
   // 1. Cajitas superiores con comparativa y racha máxima
   gridEl.innerHTML = `
     <div class="summary-stat-box">
@@ -2136,6 +2141,11 @@ function renderSummary(period) {
       <div class="summary-stat-num">${maxStreak}</div>
       <div class="summary-stat-label">🔗 Racha máx.</div>
       <span class="stat-delta same">días ≥4 hábitos</span>
+    </div>
+    <div class="summary-stat-box">
+      <div class="summary-stat-num" style="color:${missedInPeriod > 0 ? '#DC2626' : 'var(--sage)'};">${missedInPeriod}</div>
+      <div class="summary-stat-label">⚠️ Faltas</div>
+      <span class="stat-delta same">sin comodín</span>
     </div>
   `;
 
@@ -2271,6 +2281,130 @@ function renderSummary(period) {
       `;
     }
   }
+}
+
+// ==========================================
+// 10.5 AUTO-COMODÍN, FALTAS Y PENALIZACIONES
+// ==========================================
+const DEFAULT_PENALTIES_POOL = [
+  "🚶‍♀️ +2.000 pasos extra hoy",
+  "🧍‍♀️ Doble rutina de postura y cuello (10 min)",
+  "⚡ Hacer un entreno Express extra (30 min) esta semana",
+  "☕ Invitar a David a un café o capricho la próxima vez",
+  "📵 1 hora extra sin móvil antes de dormir"
+];
+
+function formatDateYMD(dateObj) {
+  return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+}
+
+function getMissedWorkoutsLog() {
+  return JSON.parse(localStorage.getItem('laura_missed_workouts_log') || '[]');
+}
+
+function getPenaltiesStore() {
+  return JSON.parse(localStorage.getItem('laura_penalties_list') || '[]');
+}
+
+function checkMissedWorkoutsAndApplyRules() {
+  const lastCheckStr = localStorage.getItem('laura_last_penalty_check');
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // Primera vez: empieza a contar desde hoy para no castigar días pasados sin avisar
+  if (!lastCheckStr) {
+    localStorage.setItem('laura_last_penalty_check', formatDateYMD(today));
+    return;
+  }
+
+  const [ly, lm, ld] = lastCheckStr.split('-').map(Number);
+  const cursor = new Date(ly, lm - 1, ld);
+  const autoWorkouts = getAutoWorkoutsStore();
+  const habitsLog = getHabitsLog();
+  const wildcards = getWildcardData();
+  const missedLog = getMissedWorkoutsLog();
+  const penalties = getPenaltiesStore();
+
+  let changed = false;
+
+  while (cursor < today) {
+    const dateStr = formatDateYMD(cursor);
+    const dayOfWeek = cursor.getDay();
+
+    // Solo revisa si ese día tenía un entreno programado en el calendario
+    const hadScheduledWorkout = (autoWorkouts[dayOfWeek] || []).some(ev => ev.category === 'entreno');
+    const didWorkout = (habitsLog[dateStr] || []).includes('workout');
+    const alreadyWildcard = wildcards.usedDates.includes(dateStr);
+    const alreadyMissed = missedLog.includes(dateStr);
+
+    if (hadScheduledWorkout && !didWorkout && !alreadyWildcard && !alreadyMissed) {
+      const monthKey = `${cursor.getFullYear()}-${cursor.getMonth() + 1}`;
+      const weekKey = getISOWeekKey(cursor);
+      const usedThisMonth = wildcards.usedDates.length;
+      const usedThisWeek = wildcards.usedDates.filter(d => {
+        const [wy, wm, wd] = d.split('-').map(Number);
+        return getISOWeekKey(new Date(wy, wm - 1, wd)) === weekKey;
+      }).length;
+
+      // Tus reglas: hasta 4 comodines al mes y máx. 2 por semana
+      if (wildcards.month === monthKey && usedThisMonth < 4 && usedThisWeek < 2) {
+        wildcards.usedDates.push(dateStr);
+        localStorage.setItem('wildcards_data', JSON.stringify(wildcards));
+      } else {
+        // Sin comodines disponibles -> falta real + penalización automática
+        missedLog.push(dateStr);
+        const task = DEFAULT_PENALTIES_POOL[(missedLog.length - 1) % DEFAULT_PENALTIES_POOL.length];
+        penalties.push({
+          id: `pen_${dateStr}`,
+          date: dateStr,
+          text: task,
+          done: false
+        });
+      }
+      changed = true;
+    }
+
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  localStorage.setItem('laura_last_penalty_check', formatDateYMD(today));
+  if (changed) {
+    localStorage.setItem('laura_missed_workouts_log', JSON.stringify(missedLog));
+    localStorage.setItem('laura_penalties_list', JSON.stringify(penalties));
+  }
+}
+
+function renderPendingPenalties() {
+  const box = document.getElementById('penaltyAlertBox');
+  const badge = document.getElementById('penaltyCountBadge');
+  const listEl = document.getElementById('penaltyListContainer');
+  if (!box || !badge || !listEl) return;
+
+  const pending = getPenaltiesStore().filter(p => !p.done);
+  if (pending.length === 0) {
+    box.classList.add('hidden');
+    return;
+  }
+
+  box.classList.remove('hidden');
+  badge.textContent = pending.length;
+  listEl.innerHTML = pending.map(p => `
+    <div class="penalty-item">
+      <div>
+        <div style="font-weight:700;">${p.text}</div>
+        <div style="font-size:0.72rem; color:var(--text-muted);">Por no entrenar el ${p.date}</div>
+      </div>
+      <button type="button" class="btn-penalty-done" onclick="completePenalty('${p.id}')">Cumplido ✓</button>
+    </div>
+  `).join('');
+}
+
+function completePenalty(penaltyId) {
+  const penalties = getPenaltiesStore();
+  const target = penalties.find(p => p.id === penaltyId);
+  if (target) target.done = true;
+  localStorage.setItem('laura_penalties_list', JSON.stringify(penalties));
+  renderPendingPenalties();
 }
 
 // ==========================================

@@ -1754,3 +1754,66 @@ canvas {
   color: var(--accent);
   margin-bottom: 0.2rem;
 }
+
+/* ========================================== */
+/* PENALIZACIONES Y FALTAS                    */
+/* ========================================== */
+.penalty-alert-card {
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.95rem;
+  box-shadow: var(--shadow);
+}
+
+.penalty-alert-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #B91C1C;
+  margin-bottom: 0.55rem;
+}
+
+.penalty-badge {
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+}
+
+.penalty-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.penalty-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  background: #FFFFFF;
+  border: 1px solid #FECACA;
+  border-radius: 10px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.btn-penalty-done {
+  background: #DC2626;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 8px;
+  padding: 0.35rem 0.65rem;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}

@@ -50,6 +50,14 @@
   <!-- PESTAÑA HOY (CHECKLIST DIARIO Y ESTADO)    -->
   <!-- ========================================== -->
   <main id="view-hoy">
+    <!-- Alerta de penalizaciones pendientes (solo visible si hay alguna) -->
+    <section id="penaltyAlertBox" class="penalty-alert-card hidden">
+      <div class="penalty-alert-header">
+        <span>⚠️ Penalizaciones pendientes</span>
+        <span id="penaltyCountBadge" class="penalty-badge">0</span>
+      </div>
+      <div id="penaltyListContainer" class="penalty-list"></div>
+    </section>
     <!-- Fase del ciclo y Comodines -->
     <section class="wellness-grid">
       <div class="mini-card">
