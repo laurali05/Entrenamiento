@@ -250,7 +250,6 @@ function saveCycleAndRender() {
   const phase = document.getElementById('cycleSelector').value;
   localStorage.setItem('cycle_phase', phase);
   updateCycleAdvice();
-  recalculateAutoWorkouts(true);
 }
 
 function updateCycleAdvice() {
@@ -1250,7 +1249,7 @@ function renderChart() {
 const CAL_START_HOUR = 7;
 const CAL_END_HOUR = 23;
 const CAL_PX_PER_HOUR = 52;
-const SCHEDULE_ALGO_VERSION = 'v5_exam_fullbody';
+const SCHEDULE_ALGO_VERSION = 'v6_gym_90min_fixed';
 let aiScheduleDebounceTimer = null;
 
 function getWeekCalendarEvents() {
@@ -1626,19 +1625,16 @@ function scheduleExamStudyWalksForDay(dayEvents) {
 
 function recalculateAutoWorkouts(triggerAI = false) {
   const store = getWeekCalendarEvents();
-  const cycleSel = document.getElementById('cycleSelector');
-  const fase = cycleSel ? cycleSel.value : (localStorage.getItem('cycle_phase') || 'folicular');
-  const isLowEnergyPhase = fase === 'menstruacion' || fase === 'lutea';
 
   const sessionsToPlace = isExamMode
     ? [
-        { id: 'exam_gym', type: 'gym', label: '💪 Full Body', preferredDays: [3, 4, 2, 5, 6, 1, 0], duration: isLowEnergyPhase ? 0.75 : 1.0 },
+        { id: 'exam_gym', type: 'gym', label: '💪 Full Body', preferredDays: [3, 4, 2, 5, 6, 1, 0], duration: 1.25 },
         { id: 'exam_run', type: 'run', label: '🏃 Carrera 5K', preferredDays: [6, 0, 1, 5, 2, 4, 3], duration: 0.75 }
       ]
     : [
-        { id: 'gym1', type: 'gym', label: '💪 Pierna', preferredDays: [3, 2, 4, 6, 1, 5, 0], duration: isLowEnergyPhase ? 0.75 : 1.25 },
-        { id: 'gym2', type: 'gym', label: '💪 Tren Sup.', preferredDays: [5, 6, 4, 2, 3, 1, 0], duration: isLowEnergyPhase ? 0.75 : 1.25 },
-        { id: 'gym3', type: 'gym', label: '💪 Glúteo', preferredDays: [0, 6, 5, 2, 4, 3, 1], duration: isLowEnergyPhase ? 0.75 : 1.25 },
+        { id: 'gym1', type: 'gym', label: '💪 Pierna', preferredDays: [3, 2, 4, 6, 1, 5, 0], duration: 1.5 },
+        { id: 'gym2', type: 'gym', label: '💪 Tren Sup.', preferredDays: [5, 6, 4, 2, 3, 1, 0], duration: 1.5 },
+        { id: 'gym3', type: 'gym', label: '💪 Glúteo', preferredDays: [0, 6, 5, 2, 4, 3, 1], duration: 1.5 },
         { id: 'run1', type: 'run', label: '🏃 Carrera 1', preferredDays: [1, 2, 4, 6, 3, 5, 0], duration: 0.75 },
         { id: 'run2', type: 'run', label: '🏃 Carrera 2', preferredDays: [4, 2, 6, 0, 1, 3, 5], duration: 0.75 }
       ];
@@ -1657,7 +1653,7 @@ function recalculateAutoWorkouts(triggerAI = false) {
       if (busyHours >= 7.5 && d === sess.preferredDays[0]) continue;
 
       let finalDur = sess.duration;
-      let expressTag = isLowEnergyPhase && sess.type === 'gym' ? ' (Express)' : '';
+      let expressTag = '';
       let freeSlots = findFreeSlotsForDay(dayEvents, finalDur);
 
       if ((!freeSlots.length || busyHours >= 5.5) && sess.type === 'gym') {
