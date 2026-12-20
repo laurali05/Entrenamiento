@@ -234,6 +234,10 @@ function init() {
     document.getElementById('geminiKeyInput').value = savedKey;
   }
 
+  checkMissedWorkoutsAndApplyRules();
+  snapshotTodayWorkoutSchedule();
+  renderPendingPenalties();
+
   renderTodayHabits();
   renderWildcards();
   updateExamModeUI();
@@ -248,9 +252,6 @@ function init() {
   renderWeightGoals();
   updatePostureCardUI();
   renderSummary();
-  checkMissedWorkoutsAndApplyRules();
-  snapshotTodayWorkoutSchedule();
-  renderPendingPenalties();
 }
 
 function saveCycleAndRender() {
@@ -450,7 +451,7 @@ async function handleChatSubmit(e) {
   
   const systemPrompt = `Eres Mochi, un asistente personal cercano, cálido y práctico para una estudiante universitaria que vive sola y combina carrera exigente, gimnasio (Hevy), preparación 5K y recomposición corporal.
 Su sistema incluye:
-- 6 hábitos diarios: levantarse a la hora, entrenar, 10.000 pasos, bloque estudio, ~130g proteína, dormir +7.5h/agua.
+- 7 hábitos diarios: levantarse a la hora, entrenar, 10.000 pasos, bloque estudio, ~130g proteína, dormir +7.5h/agua, postura (cuello).
 - "Modo Express" de 30 min para gimnasio (solo 2 ejercicios principales).
 - "Modo Exámenes" que reduce la semana a 2 entrenamientos (1 Full Body + 1 Carrera 5K) sin gastar comodines.
 - 4 comodines al mes (máx. 2/semana) para descansar sin culpa en emergencias, enfermedad o días duros de regla.
@@ -460,7 +461,7 @@ CONTEXTO ACTUAL DE HOY (${todayStr}):
 - Sesión programada: ${sesionHoy}
 - Fase del ciclo menstrual: ${faseCiclo}
 - Comodines restantes este mes: ${comodinesRestantes}/4
-- Hábitos cumplidos hoy (${hechos.length}/6): ${hechos.length ? hechos.join(', ') : 'Ninguno aún'}
+- Hábitos cumplidos hoy (${hechos.length}/${HABITS_CONFIG.length}): ${hechos.length ? hechos.join(', ') : 'Ninguno aún'}
 - Hábitos pendientes hoy: ${pendientes.length ? pendientes.join(', ') : 'Todos cumplidos'}
 - Sensaciones en últimos entrenamientos: ${recentEfforts || 'Sin registros aún'}
 
@@ -784,7 +785,10 @@ function renderWildcards() {
 
   const usedTotal = data.usedDates.length;
   const remaining = Math.max(0, 4 - usedTotal);
-  const usedThisWeek = data.usedDates.filter(d => getISOWeekKey(new Date(d)) === currentWeek).length;
+  const usedThisWeek = data.usedDates.filter(d => {
+    const [wy, wm, wd] = d.split('-').map(Number);
+    return getISOWeekKey(new Date(wy, wm - 1, wd)) === currentWeek;
+  }).length;
   const usedToday = data.usedDates.includes(todayStr);
 
   document.getElementById('wildcardCount').textContent = `${remaining} / 4`;
@@ -817,7 +821,10 @@ function useWildcard() {
   const now = new Date();
   const todayStr = getTodayStr();
   const currentWeek = getISOWeekKey(now);
-  const usedThisWeek = data.usedDates.filter(d => getISOWeekKey(new Date(d)) === currentWeek).length;
+  const usedThisWeek = data.usedDates.filter(d => {
+    const [wy, wm, wd] = d.split('-').map(Number);
+    return getISOWeekKey(new Date(wy, wm - 1, wd)) === currentWeek;
+  }).length;
 
   if (data.usedDates.length < 4 && usedThisWeek < 2 && !data.usedDates.includes(todayStr)) {
     data.usedDates.push(todayStr);
@@ -838,7 +845,7 @@ function resetWildcards() {
 // ==========================================
 // 8. RENDERIZADO DE GUÍA DE ENTRENAMIENTO
 // ==========================================
-// Guarda cada día qué días concretos (YYYY-MM-DD) tenían entreno programado
+// Guarda cada día qué fechas concretas (YYYY-MM-DD) tenían entreno programado
 function snapshotTodayWorkoutSchedule() {
   const todayStr = getTodayStr();
   const todayDow = new Date().getDay();
@@ -846,8 +853,6 @@ function snapshotTodayWorkoutSchedule() {
   const hadWorkoutToday = (autoWorkouts[todayDow] || []).some(ev => ev.category === 'entreno');
 
   const history = JSON.parse(localStorage.getItem('laura_scheduled_history') || '{}');
-  // Solo guarda el valor la primera vez del día si aún no existía,
-  // para que si luego cambias el horario para la semana siguiente no sobrescriba lo de hoy
   if (history[todayStr] === undefined) {
     history[todayStr] = hadWorkoutToday;
     localStorage.setItem('laura_scheduled_history', JSON.stringify(history));
@@ -1436,11 +1441,12 @@ function editAutoWorkout(dayId, idx) {
   // 2. Quitamos los paseos automáticos del día destino para no solapar
   autoWorkouts[newDayId] = (autoWorkouts[newDayId] || []).filter(item => item.category === 'entreno');
 
-  // 3. Añadimos el entreno en el nuevo día y hora
+  // 3. Añadimos el entreno en el nuevo día y hora marcado como manual
   autoWorkouts[newDayId].push({
     ...ev,
     start: newStart,
-    end: newEnd
+    end: newEnd,
+    isManual: true
   });
 
   // 4. Recalculamos las pausas activas en el día antiguo si ya no tiene entreno
@@ -1724,7 +1730,26 @@ function recalculateAutoWorkouts(triggerAI = false) {
   const assignedByDay = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
   const usedWorkoutDays = new Set();
 
+  // 1. Primero rescatamos los entrenos movidos manualmente para no duplicarlos ni perderlos
+  const prevAuto = getAutoWorkoutsStore();
+  const manualWorkoutTitles = new Set();
+
+  CAL_DAYS_ORDER.forEach(d => {
+    const manuals = (prevAuto[d.id] || []).filter(ev => ev.category === 'entreno' && ev.isManual);
+    if (manuals.length > 0) {
+      assignedByDay[d.id].push(...manuals);
+      usedWorkoutDays.add(d.id);
+      manuals.forEach(m => manualWorkoutTitles.add(m.title.toLowerCase()));
+    }
+  });
+
+  // 2. Colocamos automáticamente solo los que no fueron movidos manualmente
   sessionsToPlace.forEach(sess => {
+    if (manualWorkoutTitles.has(sess.label.toLowerCase()) ||
+        [...manualWorkoutTitles].some(t => t.includes(sess.label.toLowerCase()))) {
+      return;
+    }
+
     let placed = false;
 
     for (const d of sess.preferredDays) {
@@ -1780,13 +1805,12 @@ function recalculateAutoWorkouts(triggerAI = false) {
     }
   });
 
+  // 3. En los días sin entreno colocamos los bloques de paseo / pausas activas
   CAL_DAYS_ORDER.forEach(d => {
-    if (usedWorkoutDays.has(d.id)) return;
-    const dayEvents = store[d.id] || [];
-    if (isExamMode) {
-      assignedByDay[d.id] = scheduleExamStudyWalksForDay(dayEvents);
-    } else {
-      assignedByDay[d.id] = scheduleSplitWalkBlocksForDay(dayEvents);
+    if (!usedWorkoutDays.has(d.id)) {
+      assignedByDay[d.id] = isExamMode
+        ? scheduleExamStudyWalksForDay(store[d.id] || [])
+        : scheduleSplitWalkBlocksForDay(store[d.id] || []);
     }
   });
 
@@ -2021,30 +2045,11 @@ function renderSummary(period) {
 
   const now = new Date();
 
-  // Comprobación de bloqueo por fecha
-  if (!isSummaryUnlocked(currentSummaryPeriod, now)) {
-    contentBox.classList.add('hidden');
-    lockedBox.classList.remove('hidden');
+  // Si hoy es día de cierre (domingo / fin de mes / 31 dic), mostramos el actual.
+  // Si no, mostramos congelado el periodo ANTERIOR completo para que nunca cambie día a día.
+  const isClosingDay = isSummaryUnlocked(currentSummaryPeriod, now);
+  const offset = isClosingDay ? 0 : 1;
 
-    let unlockMsg = '';
-    if (currentSummaryPeriod === 'week') {
-      const daysLeft = now.getDay() === 0 ? 0 : 7 - now.getDay();
-      unlockMsg = `<strong>Resumen semanal bloqueado</strong><br>Se desbloquea cada <strong>domingo</strong>. Te faltan <strong>${daysLeft} día${daysLeft === 1 ? '' : 's'}</strong> para abrir el de esta semana.`;
-    } else if (currentSummaryPeriod === 'month') {
-      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      const daysLeft = lastDay - now.getDate();
-      unlockMsg = `<strong>Resumen mensual bloqueado</strong><br>Se desbloquea el <strong>último día del mes</strong> (día ${lastDay}). Te faltan <strong>${daysLeft} día${daysLeft === 1 ? '' : 's'}</strong>.`;
-    } else {
-      const endOfYear = new Date(now.getFullYear(), 11, 31);
-      const daysLeft = Math.ceil((endOfYear - now) / (1000 * 60 * 60 * 24));
-      unlockMsg = `<strong>Resumen anual bloqueado</strong><br>Se desbloquea solo el <strong>31 de diciembre</strong>. Te faltan <strong>${daysLeft} día${daysLeft === 1 ? '' : 's'}</strong> para ver tu año.`;
-    }
-
-    lockedBox.innerHTML = `<span class="summary-locked-icon">🔒</span>${unlockMsg}`;
-    return;
-  }
-
-  // Si está desbloqueado, mostramos el contenido
   lockedBox.classList.add('hidden');
   contentBox.classList.remove('hidden');
 
@@ -2058,26 +2063,29 @@ function renderSummary(period) {
   const log = getHabitsLog();
   const effortLog = JSON.parse(localStorage.getItem('workout_effort_log') || '{}');
 
-  // Claves del periodo actual y del periodo anterior (para la comparativa)
-  const currentWeekKey = getISOWeekKey(now);
-  const prevWeekDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+  const targetWeekDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (7 * offset));
+  const prevWeekDate = new Date(targetWeekDate.getFullYear(), targetWeekDate.getMonth(), targetWeekDate.getDate() - 7);
+  const currentWeekKey = getISOWeekKey(targetWeekDate);
   const prevWeekKey = getISOWeekKey(prevWeekDate);
 
-  const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-`;
-  const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const targetMonthDate = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+  const prevMonthDate = new Date(targetMonthDate.getFullYear(), targetMonthDate.getMonth() - 1, 1);
+  const currentMonthPrefix = `${targetMonthDate.getFullYear()}-${String(targetMonthDate.getMonth() + 1).padStart(2, '0')}-`;
   const prevMonthPrefix = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}-`;
 
-  const currentYearPrefix = `${now.getFullYear()}-`;
-  const prevYearPrefix = `${now.getFullYear() - 1}-`;
+  const targetYear = now.getFullYear() - offset;
+  const currentYearPrefix = `${targetYear}-`;
+  const prevYearPrefix = `${targetYear - 1}-`;
 
   const prevLabel = currentSummaryPeriod === 'year'
     ? 'año ant.'
     : (currentSummaryPeriod === 'month' ? 'mes ant.' : 'sem. ant.');
 
-  const dayOfWeek = now.getDay();
   const totalDaysExpected = currentSummaryPeriod === 'year'
-    ? Math.ceil((now - new Date(now.getFullYear(), 0, 0)) / (1000 * 60 * 60 * 24))
-    : (currentSummaryPeriod === 'month' ? now.getDate() : (dayOfWeek === 0 ? 7 : dayOfWeek));
+    ? ((targetYear % 4 === 0 && (targetYear % 100 !== 0 || targetYear % 400 === 0)) ? 366 : 365)
+    : (currentSummaryPeriod === 'month'
+        ? new Date(targetMonthDate.getFullYear(), targetMonthDate.getMonth() + 1, 0).getDate()
+        : 7);
 
   const isInPeriod = (dateStr) => {
     if (currentSummaryPeriod === 'year') return dateStr.startsWith(currentYearPrefix);
@@ -2131,13 +2139,10 @@ function renderSummary(period) {
     }
   });
 
-  // Calculamos la racha máxima del periodo (días seguidos con ≥ 4 hábitos)
   const maxStreak = getMaxStreakInDates(periodDateKeys, log, 4);
-
   const missedLog = JSON.parse(localStorage.getItem('laura_missed_workouts_log') || '[]');
   const missedInPeriod = missedLog.filter(dateStr => isInPeriod(dateStr)).length;
 
-  // 1. Cajitas superiores con comparativa y racha máxima
   gridEl.innerHTML = `
     <div class="summary-stat-box">
       <div class="summary-stat-num">${workouts}</div>
@@ -2166,7 +2171,6 @@ function renderSummary(period) {
     </div>
   `;
 
-  // 2. Línea de sensaciones (emojis)
   if (effortEl) {
     const counts = { facil: 0, normal: 0, duro: 0, agotada: 0 };
     Object.entries(effortLog).forEach(([dateStr, info]) => {
@@ -2175,12 +2179,12 @@ function renderSummary(period) {
       }
     });
     const totalEffort = counts.facil + counts.normal + counts.duro + counts.agotada;
+    const statusSuffix = isClosingDay ? '' : ' (mostrando último periodo cerrado)';
     effortEl.textContent = totalEffort === 0
-      ? 'Sensaciones: aún sin registros en este periodo.'
-      : `Sensaciones: 😊 ${counts.facil} · 💪 ${counts.normal} · 🥵 ${counts.duro} · 😵 ${counts.agotada}`;
+      ? `Sensaciones: aún sin registros en este periodo.${statusSuffix}`
+      : `Sensaciones: 😊 ${counts.facil} · 💪 ${counts.normal} · 🥵 ${counts.duro} · 😵 ${counts.agotada}${statusSuffix}`;
   }
 
-  // 3. Resumen de Oro del Año (solo en Anual)
   if (goldEl) {
     if (currentSummaryPeriod === 'year') {
       const weightLog = JSON.parse(localStorage.getItem('weight_log') || '[]');
@@ -2200,7 +2204,7 @@ function renderSummary(period) {
 
       goldEl.classList.remove('hidden');
       goldEl.innerHTML = `
-        <div class="summary-gold-title">✨ Tu Resumen de Oro ${now.getFullYear()}</div>
+        <div class="summary-gold-title">✨ Tu Resumen de Oro ${targetYear}</div>
         <div>${weightSummaryText}<br>Has desbloqueado <strong>${goalsDone} / ${goals.length} objetivos</strong> de tu lista de premios.</div>
       `;
     } else {
@@ -2208,7 +2212,6 @@ function renderSummary(period) {
     }
   }
 
-  // 4. Hito destacado (Día top / Semana perfecta / Mes top)
   if (highlightEl) {
     if (currentSummaryPeriod === 'week') {
       const entries = Object.entries(pointsByDay).sort((a, b) => b[1] - a[1]);
@@ -2218,7 +2221,7 @@ function renderSummary(period) {
         const dayName = new Date(y, m - 1, d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' });
         highlightEl.classList.remove('hidden');
         highlightEl.innerHTML = `
-          <div class="summary-highlight-title">🏆 Tu día top de la semana</div>
+          <div class="summary-highlight-title">🏆 Tu día top de la semana ${isClosingDay ? '' : '(anterior)'}</div>
           <div>El <strong>${dayName}</strong> arrasaste con <strong>${bestPts} / ${HABITS_CONFIG.length} hábitos</strong> cumplidos. ¡Intenta repetir esa misma organización de horarios!</div>
         `;
       } else {
@@ -2234,7 +2237,7 @@ function renderSummary(period) {
           : ' Piensa qué hiciste diferente en tu mejor semana (sueño, horarios o preparación de comidas) para replicarlo en las demás.';
         highlightEl.classList.remove('hidden');
         highlightEl.innerHTML = `
-          <div class="summary-highlight-title">🏆 Tu semana perfecta del mes</div>
+          <div class="summary-highlight-title">🏆 Tu semana perfecta del mes ${isClosingDay ? '' : '(anterior)'}</div>
           <div>Fue la semana <strong>${bestWk}</strong> con <strong>${bestPts} puntos</strong>${entries.length > 1 ? ` (la más floja tuvo ${worstPts} pts)` : ''}.${extraExamNote}</div>
         `;
       } else {
@@ -2248,7 +2251,7 @@ function renderSummary(period) {
         const monthName = new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'long' });
         highlightEl.classList.remove('hidden');
         highlightEl.innerHTML = `
-          <div class="summary-highlight-title">🎉 Tu mes top del año</div>
+          <div class="summary-highlight-title">🎉 Tu mes top del año ${targetYear}</div>
           <div><strong>${monthName.charAt(0).toUpperCase() + monthName.slice(1)}</strong> fue tu mejor mes con <strong>${bestPts} puntos</strong> totales. ¡Qué gran constancia!</div>
         `;
       } else {
@@ -2257,7 +2260,6 @@ function renderSummary(period) {
     }
   }
 
-  // 5. Desglose hábito por hábito
   const habitStats = HABITS_CONFIG.map(h => {
     const done = countsByHabit[h.id] || 0;
     const pct = totalDaysExpected > 0 ? Math.min(100, Math.round((done / totalDaysExpected) * 100)) : 0;
@@ -2278,7 +2280,6 @@ function renderSummary(period) {
     `).join('');
   }
 
-  // 6. Consejos para mejorar los hábitos más flojos
   if (adviceEl) {
     const weakest = habitStats.filter(h => h.pct < 80).slice(0, 2);
     adviceEl.classList.remove('hidden');
@@ -2328,7 +2329,6 @@ function checkMissedWorkoutsAndApplyRules() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  // Primera vez: empieza a contar desde hoy para no castigar días pasados sin avisar
   if (!lastCheckStr) {
     localStorage.setItem('laura_last_penalty_check', formatDateYMD(today));
     return;
@@ -2341,6 +2341,7 @@ function checkMissedWorkoutsAndApplyRules() {
   const wildcards = getWildcardData();
   const missedLog = getMissedWorkoutsLog();
   const penalties = getPenaltiesStore();
+  const scheduledHistory = JSON.parse(localStorage.getItem('laura_scheduled_history') || '{}');
 
   let changed = false;
 
@@ -2348,8 +2349,6 @@ function checkMissedWorkoutsAndApplyRules() {
     const dateStr = formatDateYMD(cursor);
     const dayOfWeek = cursor.getDay();
 
-    // Solo revisa si ese día tenía un entreno programado en el calendario
-    const scheduledHistory = JSON.parse(localStorage.getItem('laura_scheduled_history') || '{}');
     const hadScheduledWorkout = scheduledHistory[dateStr] !== undefined
       ? scheduledHistory[dateStr]
       : (autoWorkouts[dayOfWeek] || []).some(ev => ev.category === 'entreno');
@@ -2360,18 +2359,23 @@ function checkMissedWorkoutsAndApplyRules() {
     if (hadScheduledWorkout && !didWorkout && !alreadyWildcard && !alreadyMissed) {
       const monthKey = `${cursor.getFullYear()}-${cursor.getMonth() + 1}`;
       const weekKey = getISOWeekKey(cursor);
+      const isSameCurrentMonth = wildcards.month === monthKey;
+
+      if (!isSameCurrentMonth) {
+        cursor.setDate(cursor.getDate() + 1);
+        continue;
+      }
+
       const usedThisMonth = wildcards.usedDates.length;
       const usedThisWeek = wildcards.usedDates.filter(d => {
         const [wy, wm, wd] = d.split('-').map(Number);
         return getISOWeekKey(new Date(wy, wm - 1, wd)) === weekKey;
       }).length;
 
-      // Tus reglas: hasta 4 comodines al mes y máx. 2 por semana
-      if (wildcards.month === monthKey && usedThisMonth < 4 && usedThisWeek < 2) {
+      if (usedThisMonth < 4 && usedThisWeek < 2) {
         wildcards.usedDates.push(dateStr);
         localStorage.setItem('wildcards_data', JSON.stringify(wildcards));
       } else {
-        // Sin comodines disponibles -> falta real + penalización automática
         missedLog.push(dateStr);
         const task = DEFAULT_PENALTIES_POOL[(missedLog.length - 1) % DEFAULT_PENALTIES_POOL.length];
         penalties.push({
@@ -2427,7 +2431,6 @@ function completePenalty(penaltyId) {
   renderPendingPenalties();
 }
 
-
 // ==========================================
 // 11. COPIAS DE SEGURIDAD Y ACTUALIZACIÓN
 // ==========================================
@@ -2441,7 +2444,11 @@ function exportData() {
     weight_log: JSON.parse(localStorage.getItem('weight_log') || '[]'),
     weight_goals_list: JSON.parse(localStorage.getItem('weight_goals_list') || 'null'),
     laura_week_calendar_events: JSON.parse(localStorage.getItem('laura_week_calendar_events') || '{}'),
-    mochi_chat_history: JSON.parse(localStorage.getItem('mochi_chat_history') || '[]')
+    mochi_chat_history: JSON.parse(localStorage.getItem('mochi_chat_history') || '[]'),
+    workout_effort_log: JSON.parse(localStorage.getItem('workout_effort_log') || '{}'),
+    laura_missed_workouts_log: JSON.parse(localStorage.getItem('laura_missed_workouts_log') || '[]'),
+    laura_penalties_list: JSON.parse(localStorage.getItem('laura_penalties_list') || '[]'),
+    laura_scheduled_history: JSON.parse(localStorage.getItem('laura_scheduled_history') || '{}')
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -2470,6 +2477,10 @@ function importData(event) {
       if (data.weight_goals_list) localStorage.setItem('weight_goals_list', JSON.stringify(data.weight_goals_list));
       if (data.laura_week_calendar_events) localStorage.setItem('laura_week_calendar_events', JSON.stringify(data.laura_week_calendar_events));
       if (data.mochi_chat_history) localStorage.setItem('mochi_chat_history', JSON.stringify(data.mochi_chat_history));
+      if (data.workout_effort_log) localStorage.setItem('workout_effort_log', JSON.stringify(data.workout_effort_log));
+      if (data.laura_missed_workouts_log) localStorage.setItem('laura_missed_workouts_log', JSON.stringify(data.laura_missed_workouts_log));
+      if (data.laura_penalties_list) localStorage.setItem('laura_penalties_list', JSON.stringify(data.laura_penalties_list));
+      if (data.laura_scheduled_history) localStorage.setItem('laura_scheduled_history', JSON.stringify(data.laura_scheduled_history));
       init();
       alert("Copia de seguridad restaurada correctamente.");
     } catch (err) {
