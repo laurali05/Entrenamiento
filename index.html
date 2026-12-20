@@ -107,6 +107,31 @@
         <span class="quick-banner-arrow">Ver rutina →</span>
       </div>
     </div>
+    <!-- Tarjeta desplegable de rutina de postura (cuello) -->
+    <section class="habits-today-card" style="margin-top: 0.95rem;">
+      <div class="habits-today-header" style="margin-bottom: 0.4rem;">
+        <div>
+          <span class="mini-title">🧍‍♀️ Postura y cuello (5–8 min)</span>
+          <p class="mini-note" style="margin:0;">Ideal en pausas de estudio</p>
+        </div>
+        <button
+          id="btnPostureCheck"
+          type="button"
+          onclick="togglePostureCheck()"
+          class="btn-check-workout">
+          Marcar hecho
+        </button>
+      </div>
+      <details style="font-size:0.82rem; color:var(--text-muted); margin-top:0.35rem;">
+        <summary style="cursor:pointer; font-weight:700; color:var(--text); padding:0.2rem 0;">Ver los 4 ejercicios</summary>
+        <ul style="margin:0.5rem 0 0.15rem 1.2rem; line-height:1.55;">
+          <li><strong>Chin tucks (doble mentón):</strong> 10 reps × 5 seg aguantando atrás.</li>
+          <li><strong>Estiramiento de pecho en puerta:</strong> 30 seg inclinando el pecho hacia delante.</li>
+          <li><strong>Ángeles en la pared:</strong> 2 × 10 reps con espalda y cabeza pegadas.</li>
+          <li><strong>Remo con banda / Face pulls:</strong> 2 × 15 reps para espalda alta.</li>
+        </ul>
+      </details>
+    </section>
   </main>
 
   <!-- ========================================== -->
@@ -370,6 +395,29 @@
         <path d="M 44 58 Q 50 64 56 58" fill="none" stroke="#23201E" stroke-width="2.6" stroke-linecap="round"/>
       </svg>
     </button>
+  </div>
+
+  <!-- MODAL DE FEEDBACK DE ENTRENO PARA MOCHI -->
+  <div id="effortModal" class="effort-modal-overlay hidden" onclick="closeEffortModal()">
+    <div class="effort-modal-card" onclick="event.stopPropagation()">
+      <h3 class="effort-modal-title">¿Cómo te ha resultado hoy?</h3>
+      <p class="effort-modal-sub">Mochi guardará esto para adaptar sus consejos a tu energía.</p>
+      <div class="effort-options">
+        <button type="button" class="effort-btn" onclick="saveWorkoutEffort('facil', '😊 Sobrada / Fácil')">
+          <span class="effort-emoji">😊</span><span>Fácil</span>
+        </button>
+        <button type="button" class="effort-btn" onclick="saveWorkoutEffort('normal', '💪 Justo bien')">
+          <span class="effort-emoji">💪</span><span>Justo bien</span>
+        </button>
+        <button type="button" class="effort-btn" onclick="saveWorkoutEffort('duro', '🥵 Me costó bastante')">
+          <span class="effort-emoji">🥵</span><span>Duro</span>
+        </button>
+        <button type="button" class="effort-btn" onclick="saveWorkoutEffort('agotada', '😵 Muy agotada')">
+          <span class="effort-emoji">😵</span><span>Agotada</span>
+        </button>
+      </div>
+      <button type="button" class="btn-ghost" style="width:100%; margin-top:0.65rem;" onclick="closeEffortModal()">Omitir</button>
+    </div>
   </div>
 
   <script src="app.js?v=10"></script>

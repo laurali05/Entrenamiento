@@ -7,7 +7,8 @@ const HABITS_CONFIG = [
   { id: "steps",   label: "👣 10.000 pasos",         color: "#4A7C59" },
   { id: "study",   label: "📚 Bloque estudio",       color: "#8B5E83" },
   { id: "protein", label: "🥩 ~130g proteína",       color: "#3B82F6" },
-  { id: "sleep",   label: "🌙 Dormir +7.5h / Agua",  color: "#0D9488" }
+  { id: "sleep",   label: "🌙 Dormir +7.5h / Agua",  color: "#0D9488" },
+  { id: "posture", label: "🧍‍♀️ Postura (cuello)",  color: "#EC4899" }
 ];
 
 const DEFAULT_WEIGHT_GOALS = [
@@ -244,6 +245,7 @@ function init() {
   renderHabitRewards();
   renderChart();
   renderWeightGoals();
+  updatePostureCardUI();
 }
 
 function saveCycleAndRender() {
@@ -434,6 +436,13 @@ async function handleChatSubmit(e) {
   const wildcards = getWildcardData();
   const comodinesRestantes = Math.max(0, 4 - wildcards.usedDates.length);
 
+  const effortLog = JSON.parse(localStorage.getItem('workout_effort_log') || '{}');
+  const recentEfforts = Object.entries(effortLog)
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 5)
+    .map(([fecha, info]) => `${fecha}: ${info.session || 'Entreno'} → ${info.label}`)
+    .join(' | ');
+  
   const systemPrompt = `Eres Mochi, un asistente personal cercano, cálido y práctico para una estudiante universitaria que vive sola y combina carrera exigente, gimnasio (Hevy), preparación 5K y recomposición corporal.
 Su sistema incluye:
 - 6 hábitos diarios: levantarse a la hora, entrenar, 10.000 pasos, bloque estudio, ~130g proteína, dormir +7.5h/agua.
@@ -448,6 +457,7 @@ CONTEXTO ACTUAL DE HOY (${todayStr}):
 - Comodines restantes este mes: ${comodinesRestantes}/4
 - Hábitos cumplidos hoy (${hechos.length}/6): ${hechos.length ? hechos.join(', ') : 'Ninguno aún'}
 - Hábitos pendientes hoy: ${pendientes.length ? pendientes.join(', ') : 'Todos cumplidos'}
+- Sensaciones en últimos entrenamientos: ${recentEfforts || 'Sin registros aún'}
 
 INSTRUCCIONES:
 - Responde en español, con tono de amiga cercana y práctica (como un chat de WhatsApp, sin párrafos eternos).
@@ -498,11 +508,61 @@ function toggleHabit(dateStr, habitId) {
   renderHabitMatrix();
   renderHabitRewards();
   updateQuickWorkoutCheckUI();
+  updatePostureCardUI();
 }
 
 function toggleWorkoutCheck(event) {
   if (event) event.stopPropagation();
-  toggleHabit(getTodayStr(), 'workout');
+  const todayStr = getTodayStr();
+  const log = getHabitsLog();
+  const wasDone = (log[todayStr] || []).includes('workout');
+
+  toggleHabit(todayStr, 'workout');
+
+  // Solo abrimos la ventanita al MARCAR como hecho (no al desmarcar)
+  if (!wasDone) {
+    openEffortModal();
+  }
+}
+
+function togglePostureCheck() {
+  toggleHabit(getTodayStr(), 'posture');
+  updatePostureCardUI();
+}
+
+function updatePostureCardUI() {
+  const btn = document.getElementById('btnPostureCheck');
+  if (!btn) return;
+  const todayStr = getTodayStr();
+  const log = getHabitsLog();
+  const isDone = (log[todayStr] || []).includes('posture');
+
+  btn.textContent = isDone ? '✓ Postura hecha' : 'Marcar hecho';
+  btn.classList.toggle('active', isDone);
+}
+
+function openEffortModal() {
+  const modal = document.getElementById('effortModal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function closeEffortModal() {
+  const modal = document.getElementById('effortModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function saveWorkoutEffort(level, label) {
+  const todayStr = getTodayStr();
+  const effortLog = JSON.parse(localStorage.getItem('workout_effort_log') || '{}');
+  const sessionTitle = (document.getElementById('quickWorkoutTitle')?.textContent || '').trim();
+
+  effortLog[todayStr] = {
+    level,
+    label,
+    session: sessionTitle
+  };
+  localStorage.setItem('workout_effort_log', JSON.stringify(effortLog));
+  closeEffortModal();
 }
 
 function updateQuickWorkoutCheckUI() {
