@@ -253,6 +253,41 @@
   <!-- PESTAÑA PROGRESO (MATRIZ Y GRÁFICA)        -->
   <!-- ========================================== -->
   <main id="view-progreso" class="hidden">
+    <!-- Tarjeta de Resúmenes (Semanal, Mensual y Anual con desbloqueo por fecha) -->
+    <section class="chart-card" style="margin-bottom: 0.95rem;">
+      <div class="habit-board-header" style="margin-bottom: 0.65rem;">
+        <div>
+          <h2 class="chart-title">📊 Tus resúmenes</h2>
+          <p class="chart-subtitle">Desglose, mejores hitos, comparativa y consejos</p>
+        </div>
+        <div class="summary-toggle">
+          <button type="button" id="btnSumWeek" class="btn-sum active" onclick="renderSummary('week')">Semanal</button>
+          <button type="button" id="btnSumMonth" class="btn-sum" onclick="renderSummary('month')">Mensual</button>
+          <button type="button" id="btnSumYear" class="btn-sum" onclick="renderSummary('year')">Anual</button>
+        </div>
+      </div>
+
+      <!-- Mensaje cuando aún no toca verlo -->
+      <div id="summaryLockedBox" class="summary-locked-box hidden"></div>
+
+      <!-- Contenido real cuando está desbloqueado -->
+      <div id="summaryContent">
+        <div id="summaryStatsGrid" class="summary-stats-grid"></div>
+        <div id="summaryEffortLine" class="mini-note" style="margin: 0.65rem 0 0.75rem 0;"></div>
+
+        <!-- Resumen de Oro del Año (solo visible en Anual) -->
+        <div id="summaryGoldBox" class="summary-gold-box hidden"></div>
+
+        <!-- Hito destacado: Día top (semanal), Semana perfecta (mensual), Mes top (anual) -->
+        <div id="summaryHighlightBox" class="summary-highlight-box hidden"></div>
+
+        <!-- Desglose hábito por hábito -->
+        <div id="summaryHabitsBreakdown" class="summary-habits-list"></div>
+
+        <!-- Consejo automático para mejorar los más flojos -->
+        <div id="summaryAdviceBox" class="summary-advice-box hidden"></div>
+      </div>
+    </section>
     <section class="chart-card" style="margin-bottom: 0.95rem;">
       <div class="habit-board-header">
         <div>
