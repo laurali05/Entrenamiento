@@ -249,6 +249,7 @@ function init() {
   updatePostureCardUI();
   renderSummary();
   checkMissedWorkoutsAndApplyRules();
+  snapshotTodayWorkoutSchedule();
   renderPendingPenalties();
 }
 
@@ -837,6 +838,22 @@ function resetWildcards() {
 // ==========================================
 // 8. RENDERIZADO DE GUÍA DE ENTRENAMIENTO
 // ==========================================
+// Guarda cada día qué días concretos (YYYY-MM-DD) tenían entreno programado
+function snapshotTodayWorkoutSchedule() {
+  const todayStr = getTodayStr();
+  const todayDow = new Date().getDay();
+  const autoWorkouts = getAutoWorkoutsStore();
+  const hadWorkoutToday = (autoWorkouts[todayDow] || []).some(ev => ev.category === 'entreno');
+
+  const history = JSON.parse(localStorage.getItem('laura_scheduled_history') || '{}');
+  // Solo guarda el valor la primera vez del día si aún no existía,
+  // para que si luego cambias el horario para la semana siguiente no sobrescriba lo de hoy
+  if (history[todayStr] === undefined) {
+    history[todayStr] = hadWorkoutToday;
+    localStorage.setItem('laura_scheduled_history', JSON.stringify(history));
+  }
+}
+
 function saveWeekAndRender() {
   const w = document.getElementById('weekSelector').value;
   localStorage.setItem('plan_week', w);
@@ -2332,7 +2349,10 @@ function checkMissedWorkoutsAndApplyRules() {
     const dayOfWeek = cursor.getDay();
 
     // Solo revisa si ese día tenía un entreno programado en el calendario
-    const hadScheduledWorkout = (autoWorkouts[dayOfWeek] || []).some(ev => ev.category === 'entreno');
+    const scheduledHistory = JSON.parse(localStorage.getItem('laura_scheduled_history') || '{}');
+    const hadScheduledWorkout = scheduledHistory[dateStr] !== undefined
+      ? scheduledHistory[dateStr]
+      : (autoWorkouts[dayOfWeek] || []).some(ev => ev.category === 'entreno');
     const didWorkout = (habitsLog[dateStr] || []).includes('workout');
     const alreadyWildcard = wildcards.usedDates.includes(dateStr);
     const alreadyMissed = missedLog.includes(dateStr);
@@ -2406,6 +2426,7 @@ function completePenalty(penaltyId) {
   localStorage.setItem('laura_penalties_list', JSON.stringify(penalties));
   renderPendingPenalties();
 }
+
 
 // ==========================================
 // 11. COPIAS DE SEGURIDAD Y ACTUALIZACIÓN
