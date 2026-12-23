@@ -690,12 +690,22 @@ function getHabitRewardsStore() {
   const year = habitViewDate.getFullYear();
   const month = habitViewDate.getMonth() + 1;
   const key = `habit_rewards_${year}_${month}`;
-  let data = JSON.parse(localStorage.getItem(key) || 'null');
-  if (!data) {
-    data = JSON.parse(JSON.stringify(DEFAULT_HABIT_REWARDS));
-    localStorage.setItem(key, JSON.stringify(data));
-  }
-  return { key, data };
+  const saved = JSON.parse(localStorage.getItem(key) || '[]');
+
+  // Conservamos solo qué recompensas ya estaban canjeadas este mes
+  const claimedById = {};
+  saved.forEach(r => {
+    if (r && r.claimed) claimedById[r.id] = true;
+  });
+
+  // Usamos siempre los textos, puntos y objetivos actuales del código
+  const synced = DEFAULT_HABIT_REWARDS.map(r => ({
+    ...r,
+    claimed: Boolean(claimedById[r.id])
+  }));
+
+  localStorage.setItem(key, JSON.stringify(synced));
+  return { key, data: synced };
 }
 
 function updateHabitRewardTitle(idx, newTitle) {
@@ -1117,12 +1127,21 @@ function renderSession() {
 // 9. GRÁFICA DE PROGRESO Y OBJETIVOS POR KILO
 // ==========================================
 function getWeightGoals() {
-  let goals = JSON.parse(localStorage.getItem('weight_goals_list') || 'null');
-  if (!goals) {
-    goals = JSON.parse(JSON.stringify(DEFAULT_WEIGHT_GOALS));
-    localStorage.setItem('weight_goals_list', JSON.stringify(goals));
-  }
-  return goals;
+  let saved = JSON.parse(localStorage.getItem('weight_goals_list') || '[]');
+  // Conservamos solo qué kilos ya tenías marcados como conseguidos
+  const doneByKg = {};
+  saved.forEach(g => {
+    if (g && g.done) doneByKg[g.kg] = true;
+  });
+
+  // Usamos siempre los textos nuevos de DEFAULT_WEIGHT_GOALS
+  const synced = DEFAULT_WEIGHT_GOALS.map(g => ({
+    ...g,
+    done: Boolean(doneByKg[g.kg] || g.done)
+  }));
+
+  localStorage.setItem('weight_goals_list', JSON.stringify(synced));
+  return synced;
 }
 
 function toggleWeightGoal(idx) {
