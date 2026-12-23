@@ -6,30 +6,30 @@ const HABITS_CONFIG = [
   { id: "workout", label: "💪 Entrenar",             color: "#D96B52" },
   { id: "steps",   label: "👣 10.000 pasos",         color: "#4A7C59" },
   { id: "study",   label: "📚 Bloque estudio",       color: "#8B5E83" },
-  { id: "protein", label: "🥩 ~130g proteína",       color: "#3B82F6" },
-  { id: "sleep",   label: "🌙 Dormir +7.5h / Agua",  color: "#0D9488" },
+  { id: "protein", label: "🥩 Apuntar comida (verde)",       color: "#3B82F6" },
+  { id: "sleep",   label: "🌙 Dormir +7.5h",  color: "#0D9488" },
   { id: "posture", label: "🧍‍♀️ Postura (cuello)",  color: "#EC4899" }
 ];
 
 const DEFAULT_WEIGHT_GOALS = [
   { kg: 67, reward: "Procreate",                     done: true },
-  { kg: 66, reward: "Ropa",                          done: false },
-  { kg: 65, reward: "Vaso de café",                  done: false },
+  { kg: 66, reward: "Riñonera para correr",                          done: false },
+  { kg: 65, reward: "Proteina en polvo",                  done: false },
   { kg: 64, reward: "Ropa interior snoopy",          done: false },
-  { kg: 63, reward: "Kit Parfois (joyero, neceser)", done: false },
+  { kg: 63, reward: "Piercing con cierre de bolita", done: false },
   { kg: 62, reward: "Auriculares de cable",          done: false },
-  { kg: 61, reward: "Chaqueta lefties",              done: false },
+  { kg: 61, reward: "Ropa de deporte",              done: false },
   { kg: 60, reward: "Suplementación",                done: false },
-  { kg: 59, reward: "Botella rapunzel",              done: false },
-  { kg: 58, reward: "Hacerme las uñas",              done: false },
+  { kg: 59, reward: "Pijama nuevo",              done: false },
+  { kg: 58, reward: "Ropa",              done: false },
   { kg: 57, reward: "Hacerme el helix",              done: false },
   { kg: 56, reward: "Garmin",                        done: false },
   { kg: 55, reward: "Tatuaje",                       done: false }
 ];
 
 const DEFAULT_HABIT_REWARDS = [
-  { id: "r1", type: "points",  target: 35,  title: "Café especial / Matcha", claimed: false },
-  { id: "r2", type: "topdays", target: 12,  title: "Tarde libre + plan picnic", claimed: false },
+  { id: "r1", type: "points",  target: 35,  title: "Café especial", claimed: false },
+  { id: "r2", type: "topdays", target: 12,  title: "Tarde libre", claimed: false },
   { id: "r3", type: "points",  target: 115, title: "Capricho grande del mes", claimed: false }
 ];
 
